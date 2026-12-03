@@ -56,6 +56,19 @@ def run_dev(spec):
                 rows += [dict(tag, geom=s.lab(kind, spec["Lc"]), Phi_M=spec["Phi"], t=a, Tmax=b, P_el=c_, P_out=d_)
                          for a, b, c_, d_ in arr]
                 continue
+            if "dump" in st:  # write the band-edge map for the quantum-transport check
+                qd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data_v3", "qmaps")
+                os.makedirs(qd, exist_ok=True)
+                psi = dv.nodev("Potential"); ph = dv._phi()
+                fn = os.path.join(qd, st["dump"] + ".csv")
+                with open(fn, "w") as fh:
+                    fh.write("x_nm,y_nm,Ev_eV,phip_V\n")
+                    for xx, yy, pp, qq in zip(dv.nodev("x"), dv.nodev("y"), psi, ph["phip"]):
+                        fh.write(f"{xx * 1e7:.5f},{yy * 1e7:.5f},{-pp + dv.Cv:.6f},{qq:.6f}\n")
+                with open(fn.replace(".csv", "_meta.txt"), "w") as fh:
+                    g_ = dv.geo
+                    fh.write(f"kind={kind}\nphiBp={dv.phiBp}\nT_vdW={dv.T_vdW}\nEg={dv.Eg}\nt_nm={g_['t'] * 1e7}\n"
+                             f"x_ch0_nm={g_['x_ch0'] * 1e7}\nx_ch1_nm={g_['x_ch1'] * 1e7}\nI_A_per_cm={abs(dv.current()[0])}\n")
             if st.get("save", True):  # a step with save=False only moves the operating point
                 rows.append(s.summarize(dv, dict(tag, **st.get("tag", {}))))
         return spec["out"], rows
@@ -835,7 +848,45 @@ def tasks_hybrid_tedge():
     return T
 
 
-STUDIES = {"uq_gated": tasks_uq_gated, "hybrid_tedge": tasks_hybrid_tedge, "deylgat_cond": tasks_deylgat_cond, "bottom_lowbar": tasks_bottom_lowbar, "mass_heavy": tasks_mass_heavy, "bottom_retry": tasks_bottom_retry, "bottom": tasks_bottom, "mass_gw": tasks_mass_gw, "image_aniso": tasks_image_aniso, "image_force": tasks_image_force, "hybrid_overlap": tasks_hybrid_overlap, "thermal_lit": tasks_thermal_lit, "mesh_convergence": tasks_mesh_convergence,
+GASE = dict(material="GaSe", band_from_thickness=False, Eg=2.10, chi=3.60, layer_nm=0.80, eps_r=7.6,
+            mu_p=25.0, mu_perp_ratio=0.01)
+
+
+def tasks_gase_phase():
+    """Second layered material: GaSe-like band gap, permittivity and layer spacing, mass map at two fixed barriers."""
+    T = []
+    t = 6 * 0.80 * NM
+    Ev = GASE["chi"] + GASE["Eg"]
+    for b in (0.8, 1.05):
+        for m_c in (0.12, 0.25, 0.6):
+            for m_par in (0.3, 0.45, 0.6, 0.9, 1.3, 1.9, 3.0):
+                for kind in GEOMS:
+                    P = _tensor(dict(GASE, thermal=False), m_par, m_c=m_c, disp="kane", obl=True)
+                    T.append(_gs("gase_phase", kind, Ev - b, P, dict(case=f"phiB={b}", m_c=m_c, m_par=m_par, material="GaSe"), t=t))
+    return T
+
+
+def tasks_qmaps():
+    """Band-edge maps of top and edge contacts for the quantum-transport check (anisotropic model)."""
+    Ev = s.lit_Ev()
+    pc = s.pin_cases()
+    T = []
+    cases = [("phiB=0.8", Ev - 0.8, dict(s.LIT))]
+    for case in ("unpinned", "interlayer (measured)"):
+        c = pc[case]
+        cases.append((case, PT, dict(s.LIT, S_top=c["S"], S_edge=c["S"], Phi_CNL=c["CNL"])))
+    for case, Phi, P0 in cases:
+        for kind in GEOMS:
+            P = _tensor(dict(P0, thermal=False), 0.9, m_c=0.17, disp="kane", obl=True)
+            nm_ = f"{kind}_{case.split()[0].replace('=', '')}"
+            sp = _spec("qmaps", kind, Phi, P, dict(case=case),
+                       [{"VG": -3.0, "save": False}, {"V": 0.05, "dump": nm_}])
+            sp["vg_step"] = 0.1
+            T.append(sp)
+    return T
+
+
+STUDIES = {"uq_gated": tasks_uq_gated, "gase_phase": tasks_gase_phase, "qmaps": tasks_qmaps, "hybrid_tedge": tasks_hybrid_tedge, "deylgat_cond": tasks_deylgat_cond, "bottom_lowbar": tasks_bottom_lowbar, "mass_heavy": tasks_mass_heavy, "bottom_retry": tasks_bottom_retry, "bottom": tasks_bottom, "mass_gw": tasks_mass_gw, "image_aniso": tasks_image_aniso, "image_force": tasks_image_force, "hybrid_overlap": tasks_hybrid_overlap, "thermal_lit": tasks_thermal_lit, "mesh_convergence": tasks_mesh_convergence,
            "thickness_lit": tasks_thickness_lit, "inse_electron": tasks_inse_electron,
            "chen2019": tasks_chen2019, "chen2019_300K": tasks_chen2019_300K,
            "chen2019_mu": tasks_chen2019_mu,
