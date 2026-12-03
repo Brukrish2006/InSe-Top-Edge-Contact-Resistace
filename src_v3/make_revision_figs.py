@@ -273,14 +273,18 @@ except Exception as e:
 
 # ------------------------------------------------------------------ Fig 19: geometry phase diagram in (m_par, m_c)
 try:
-    mp = ok(rd("mass_phase_fine"))
-    if mp is None or not len(mp):
-        mp = ok(rd("mass_phase"))
+    parts = [ok(rd(n)) for n in ("mass_phase_fine", "mass_gw", "mass_heavy")]
+    parts = [p_ for p_ in parts if p_ is not None and len(p_)]
+    mp = pd.concat(parts, ignore_index=True) if parts else ok(rd("mass_phase"))
     cases = [("unpinned", "(a) Pt, unpinned"), ("interlayer (measured)", "(b) Pt, interlayer"),
              ("phiB=0.8", "(c) 0.8 eV"), ("direct (measured)", "(d) Pt, direct")]
-    fig, ax = plt.subplots(1, 4, figsize=(6.5, 2.3), sharey=True)
+    fig, ax = plt.subplots(1, 4, figsize=(6.5, 2.75), sharey=True)
     from matplotlib.colors import TwoSlopeNorm
+    from matplotlib.lines import Line2D
     norm = TwoSlopeNorm(vmin=-3, vcenter=0, vmax=3)
+    # published InSe hole-mass sets (m_par, m_c): experiment, ARPES in-plane + bulk c, calc in-plane + GW c, GW
+    msets = [((0.73, 0.17), "s", "experiment (acceptor PL)", (0.09, 0.03)), ((0.95, 0.17), "*", "ARPES / calc. in-plane, bulk $m_c$", None),
+             ((0.9, 0.078), "o", "calc. in-plane, GW $m_c$", None), ((5.35, 0.078), "D", "GW (bulk)", None)]
     for k, (case, ttl) in enumerate(cases):
         d = mp[mp["case"] == case].pivot_table(index=["m_c", "m_par"], columns="geom", values="R_tot").dropna()
         r = np.log10(d["top50"] / d["edge"]).unstack("m_par")
@@ -288,24 +292,32 @@ try:
         pb = float(mp[(mp["case"] == case) & (mp.geom == "edge")].phiBp.iloc[0])
         im = ax[k].pcolormesh(np.log10(mpar), np.log10(mc), np.clip(r.values, -3, 3), cmap="RdBu", norm=norm, shading="nearest")
         if np.nanmin(r.values) < 0 < np.nanmax(r.values):
-            ax[k].contour(np.log10(mpar), np.log10(mc), r.values, levels=[0], colors=INK, linewidths=1.2)
-        for (mc_, mp_), mk_ in (((0.17, 0.9), "*"), ((0.078, 0.9), "o")):
-            ax[k].plot(np.log10(mp_), np.log10(mc_), mk_, color="k", mfc="white", ms=7 if mk_ == "*" else 5)
-        ax[k].plot(np.log10([0.3, 1.9]), np.log10([0.3, 1.9]), color=GREY, lw=0.8, ls=":")
+            ax[k].contour(np.log10(mpar), np.log10(mc), np.ma.masked_invalid(r.values), levels=[0], colors=INK, linewidths=1.2)
+        for (mp_, mc_), mk_, lab_, err in msets:
+            if err:
+                ax[k].errorbar(np.log10(mp_), np.log10(mc_), xerr=[[np.log10(mp_) - np.log10(mp_ - err[0])], [np.log10(mp_ + err[0]) - np.log10(mp_)]],
+                               yerr=[[np.log10(mc_) - np.log10(mc_ - err[1])], [np.log10(mc_ + err[1]) - np.log10(mc_)]],
+                               fmt=mk_, color="k", mfc="white", ms=4.5, elinewidth=0.8, capsize=1.5)
+            else:
+                ax[k].plot(np.log10(mp_), np.log10(mc_), mk_, color="k", mfc="white", ms=7 if mk_ == "*" else 4.5)
+        ax[k].plot(np.log10([0.3, 5.35]), np.log10([0.3, 5.35]), color=GREY, lw=0.8, ls=":")
         qthr = {"interlayer (measured)": 11.5, "phiB=0.8": 2.85, "direct (measured)": 2.45}.get(case)
         if qthr:  # constant mass ratio m_par/m_c at the threshold
-            xs_ = np.array([0.3, 1.9]); ax[k].plot(np.log10(xs_), np.log10(xs_ / qthr), color=INK, lw=0.9, ls="--")
-            ax[k].text(0.97, 0.03, f"{qthr:g}", transform=ax[k].transAxes, fontsize=6, color=INK,
-                       ha="right", va="bottom", bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85))
-        ax[k].set_xlim(np.log10(0.27), np.log10(2.1)); ax[k].set_ylim(np.log10(mc.min()) - 0.08, np.log10(mc.max()) + 0.08)
-        ax[k].set_xticks(np.log10([0.3, 0.6, 0.9, 1.9])); ax[k].set_xticklabels(["0.3", "0.6", "0.9", "1.9"], fontsize=7); ax[k].grid(False)
+            xs_ = np.array([0.3, 5.35]); ax[k].plot(np.log10(xs_), np.log10(xs_ / qthr), color=INK, lw=0.9, ls="--")
+            ax[k].text(0.03, 0.97, f"{qthr:g}", transform=ax[k].transAxes, fontsize=6, color=INK,
+                       ha="left", va="top", bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85))
+        ax[k].set_xlim(np.log10(0.27), np.log10(6.0)); ax[k].set_ylim(np.log10(mc.min()) - 0.08, np.log10(mc.max()) + 0.08)
+        ax[k].set_xticks(np.log10([0.3, 0.9, 1.9, 5.35])); ax[k].set_xticklabels(["0.3", "0.9", "1.9", "5.35"], fontsize=7); ax[k].grid(False)
         ax[k].set_title(f"{ttl}\n$\\phi_{{Bp}}$={pb:.2f} eV", loc="left", fontsize=8)
         ax[k].set_xlabel(r"$m_\parallel$ ($m_0$)", fontsize=8)
     yt = [v for v in (0.078, 0.12, 0.17, 0.25, 0.4, 0.6, 0.9, 2.5) if v <= mc.max() * 1.01]
     ax[0].set_yticks(np.log10(yt)); ax[0].set_yticklabels([f"{v:g}" for v in yt], fontsize=7)
     ax[0].set_ylabel(r"$m_c$ ($m_0$)", fontsize=8)
     cb = fig.colorbar(im, ax=ax, pad=0.02, fraction=0.03); cb.set_label(r"$\log_{10}(R^{\rm top}/R^{\rm edge})$", fontsize=8); cb.ax.tick_params(labelsize=7)
+    hs = [Line2D([], [], color="k", marker=mk_, mfc="white", ls="none", ms=6 if mk_ == "*" else 4.5, label=lab_) for _, mk_, lab_, _ in msets]
+    fig.legend(handles=hs, loc="lower center", ncol=4, fontsize=6.5, frameon=False, bbox_to_anchor=(0.45, -0.15), handletextpad=0.2, columnspacing=0.8)
     fig.savefig(os.path.join(F, "fig19_mass_phase.png"), bbox_inches="tight"); fig.savefig(os.path.join(F, "fig19_mass_phase.pdf"), bbox_inches="tight")
     plt.close(fig); print("saved fig19_mass_phase")
 except Exception as e:
+    import traceback; traceback.print_exc()
     print("fig19 skipped:", e)

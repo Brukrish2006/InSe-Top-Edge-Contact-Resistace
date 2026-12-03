@@ -804,7 +804,38 @@ def tasks_mass_heavy():
     return T
 
 
-STUDIES = {"uq_gated": tasks_uq_gated, "deylgat_cond": tasks_deylgat_cond, "bottom_lowbar": tasks_bottom_lowbar, "mass_heavy": tasks_mass_heavy, "bottom_retry": tasks_bottom_retry, "bottom": tasks_bottom, "mass_gw": tasks_mass_gw, "image_aniso": tasks_image_aniso, "image_force": tasks_image_force, "hybrid_overlap": tasks_hybrid_overlap, "thermal_lit": tasks_thermal_lit, "mesh_convergence": tasks_mesh_convergence,
+def tasks_hybrid_tedge():
+    """Edge and hybrid contacts versus the edge-interface transmission T_edge, under Deylgat-like conditions
+    (2 layers, N_A 1e20, isotropic 0.5 m0, 5-nm contacts) and for the anisotropic InSe model (6 layers);
+    top contacts do not depend on T_edge and are in deylgat_cond.csv / run here once for the InSe model."""
+    T = []
+    for b in (0.3, 0.7):
+        t = 2 * 0.83 * NM
+        Phi = s.lit_Ev(t) - b
+        for te in (0.001, 0.003, 0.01, 0.03, 0.1, 0.3):
+            P = dict(s.LIT, NA=1e20, thermal=False, mh_tun=0.5, mh_dos=0.5, oblique=True, T_edge=te)
+            for kind in ("edge", "hybrid"):
+                sp = _gs("hybrid_tedge", kind, Phi, P, dict(case=f"phiB={b}", variant="deylgat", T_edge=te), t=t)
+                sp["Lc"] = 5 * NM
+                T.append(sp)
+    pc = s.pin_cases()
+    for case in ("unpinned", "interlayer (measured)"):
+        c = pc[case]
+        P0 = dict(s.LIT, S_top=c["S"], S_edge=c["S"], Phi_CNL=c["CNL"], thermal=False)
+        for te in (0.001, 0.003, 0.01, 0.03, 0.1, 0.3):
+            P = _tensor(dict(P0, T_edge=te), 0.9, m_c=0.17, disp="kane", obl=True)
+            for kind in ("edge", "hybrid"):
+                sp = _gs("hybrid_tedge", kind, PT, P, dict(case=case, variant="inse_aniso", T_edge=te))
+                sp["Lc"] = 5 * NM
+                T.append(sp)
+        P = _tensor(P0, 0.9, m_c=0.17, disp="kane", obl=True)
+        sp = _gs("hybrid_tedge", "top", PT, P, dict(case=case, variant="inse_aniso", T_edge=1.0))
+        sp["Lc"] = 5 * NM
+        T.append(sp)
+    return T
+
+
+STUDIES = {"uq_gated": tasks_uq_gated, "hybrid_tedge": tasks_hybrid_tedge, "deylgat_cond": tasks_deylgat_cond, "bottom_lowbar": tasks_bottom_lowbar, "mass_heavy": tasks_mass_heavy, "bottom_retry": tasks_bottom_retry, "bottom": tasks_bottom, "mass_gw": tasks_mass_gw, "image_aniso": tasks_image_aniso, "image_force": tasks_image_force, "hybrid_overlap": tasks_hybrid_overlap, "thermal_lit": tasks_thermal_lit, "mesh_convergence": tasks_mesh_convergence,
            "thickness_lit": tasks_thickness_lit, "inse_electron": tasks_inse_electron,
            "chen2019": tasks_chen2019, "chen2019_300K": tasks_chen2019_300K,
            "chen2019_mu": tasks_chen2019_mu,
