@@ -81,6 +81,7 @@ DEFAULTS = dict(
     pelt_const=2.0,          # kinetic-energy constant in the contact Peltier term (2: thermionic; 1.5: SG flux)
     tun_disp="parabolic",    # imaginary dispersion in the gap: "parabolic" or "kane" (two-band)
     mh_tun_c=None, mh_tun_par=None,  # anisotropic hole tunnelling mass (c axis = y, in-plane = x); overrides mh_tun
+    tun_metric="action",     # mass along a straight path: "action" (m_par cx^2 + m_c cy^2) or "harmonic" (old)
     T_edge=1.0,              # interface transmission of edge contacts (and of the end faces of hybrid contacts)
     image_force=False,       # image-potential lowering of the tunnelling barrier, -q/(16 pi eps d)
     img_dmin=0.2e-7,
@@ -769,7 +770,11 @@ class Device:
             if nrm > 0:
                 cx, cy = dx / nrm, dy / nrm
         if carrier == "p" and P.get("mh_tun_c") and P.get("mh_tun_par") and len(path) > 1:
-            m = 1.0 / (cy * cy / P["mh_tun_c"] + cx * cx / P["mh_tun_par"])
+            if P.get("tun_metric", "action") == "action":
+                # least-action (instanton) mass along a straight path in direction (cx, cy): Jacobi metric m_ij
+                m = P["mh_tun_c"] * cy * cy + P["mh_tun_par"] * cx * cx
+            else:  # "harmonic": plane-wave mass 1/m = cy^2/m_c + cx^2/m_par (used before the quantum check)
+                m = 1.0 / (cy * cy / P["mh_tun_c"] + cx * cx / P["mh_tun_par"])
         disp = P.get("tun_disp", "parabolic")
         kane = disp in ("kane", "kane_c")
         kw = 1.0 if disp == "kane" else cy * cy  # "kane_c": two-band form only along c, parabolic in-plane
