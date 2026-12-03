@@ -268,7 +268,7 @@ The anisotropic analysis of Sec.~\ref{M-sec:pin} (\texttt{data\_v3/uq\_obl.csv})
 
 \section{Thickness with the anisotropic hole mass}
 \label{sec:thickdir}
-Table~\ref{tab:thickdir} gives the thickness dependence at the literature alignment with the anisotropic mass ($m_\parallel=0.9~m_0$, $m_c=0.17~m_0$, two-band dispersion), for the most favourable straight paths used in the main text (\texttt{data\_v3/thickness\_obl.csv}) and for normal paths (\texttt{data\_v3/thickness\_kane.csv}). The gate was stepped in 0.02-V increments for the normal paths and 0.1-V increments for the best paths. The best paths lower the edge-contact resistance by 2.5--5$\times$ with the interlayer, because edge contacts can then tunnel partly along the light $c$ axis, and change the top-contact resistance by less than 5\%. They move the crossover with the interlayer from between six and eight layers to between four and six. The 3-layer, directly pinned runs did not converge with either path choice.
+Table~\ref{tab:thickdir} gives the thickness dependence at the literature alignment with the anisotropic mass ($m_\parallel=0.9~m_0$, $m_c=0.17~m_0$, two-band dispersion), for the most favourable straight paths used in the main text (\texttt{data\_v3/thickness\_obl.csv}) and for normal paths (\texttt{data\_v3/thickness\_kane.csv}). The gate was stepped in 0.02-V increments for the normal paths and 0.1-V increments for the best paths. The best paths lower the edge-contact resistance by 2.5--5$\times$ with the interlayer, because edge contacts can then tunnel partly along the light $c$ axis, and change the top-contact resistance by less than 5\%. They move the crossover with the interlayer from between six and eight layers to between four and six. The 3-layer, directly pinned runs did not converge with either path choice. For three to six layers the top valence band of InSe is inverted (sombrero-shaped) \cite{simag,siceferino}, so the effective-mass treatment used here is not valid there; those rows are given for completeness only.
 
 \begin{table}[!htbp]
 \centering
@@ -393,9 +393,50 @@ Pt, direct & 1.05 & $2.62\times10^6$ & $5.29\times10^5$ & $7.70\times10^4$ & $3.
 
 With the light isotropic mass the same holds: at direct pinning a 2-nm hybrid contact has 3.5$\times$ the edge resistance (18\,100 against 5\,200~\ohmcm), and a 50-nm one behaves like the top contact (8.9 against 8.8$\times10^5$~\ohmcm). With $m_c=0.078~m_0$ the 50-nm hybrid contact at direct pinning falls to 1\,490~\ohmcm, because its top face then tunnels along a lighter $c$ axis.
 
+\paragraph{Comparison with quantum-transport results.} Table~\ref{tab:deylgat} repeats the comparison under conditions close to Ref.~\cite{sideylgat} (\texttt{data\_v3/deylgat\_cond.csv}: two layers, $N_A=10^{20}$~cm$^{-3}$, isotropic tunnelling and density-of-states mass 0.5~$m_0$, 5-nm top and hybrid contacts, fixed barriers of 0.3 and 0.7~eV), then changes one assumption at a time. Table~\ref{tab:tedge} scans the edge-interface transmission (\texttt{data\_v3/hybrid\_tedge.csv}); the two edge runs at 0.7~eV with $\mathcal{T}_{\rm edge}\le0.003$ did not converge.
+
+\begin{table}[!htbp]
+\centering
+\caption{On-state $R_{\rm tot}$ (\ohmcm) of edge, 5-nm top and 5-nm hybrid contacts under Deylgat-like conditions and single changes ($V_G=-3$~V, $V_D=0.05$~V, ideal edge interface).}
+\label{tab:deylgat}\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrr}
+\toprule
+Variant & $\phi_{Bp}$ (eV) & Edge & Top & Hybrid & Top/edge \\
+\midrule
+Deylgat-like (2 layers, $10^{20}$, 0.5~$m_0$) & 0.3 & 0.127 & 3.03 & 0.337 & 24 \\
+ & 0.7 & 1.85 & 75.4 & 91.3 & 41 \\
+$N_A=10^{16}$~cm$^{-3}$ & 0.3 & 1.03 & 44.8 & 15.4 & 43 \\
+ & 0.7 & 229 & $1.64\times10^4$ & $1.87\times10^4$ & 71 \\
+six layers & 0.3 & 0.059 & 4.04 & 0.084 & 68 \\
+ & 0.7 & 1.19 & 78.5 & 2.19 & 66 \\
+anisotropic mass (0.17/0.9~$m_0$) & 0.3 & 0.127 & 1.05 & 0.272 & 8.2 \\
+ & 0.7 & 1.75 & 10.1 & 16.5 & 5.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Edge and 5-nm hybrid contacts versus edge-interface transmission. Deylgat-like device (top: 3.03 and 75.4~\ohmcm) and InSe, anisotropic mass, Pt (5-nm top: 60.4~\ohmcm\ unpinned, 785~\ohmcm\ interlayer). Hyb/best: hybrid resistance over the lower of edge and top.}
+\label{tab:tedge}\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Deylgat-like, 0.3~eV} & \multicolumn{2}{c}{Deylgat-like, 0.7~eV} & \multicolumn{2}{c}{InSe, unpinned} & \multicolumn{2}{c}{InSe, interlayer} \\
+$\mathcal{T}_{\rm edge}$ & Edge & Hyb/best & Edge & Hyb/best & Edge & Hyb/best & Edge & Hyb/best \\
+\midrule
+0.001 & 95.7 & 1.34 & -- & 1.34 & 446 & 1.74 & $5.56\times10^4$ & 3.75 \\
+0.003 & 31.9 & 1.31 & -- & 1.34 & 149 & 1.27 & $1.86\times10^4$ & 3.63 \\
+0.01 & 9.60 & 1.20 & 182 & 1.33 & 44.8 & \textbf{0.89} & 5570 & 3.25 \\
+0.03 & 3.22 & \textbf{0.96} & 60.6 & 1.66 & 15.0 & 1.13 & 1860 & 2.52 \\
+0.1 & 0.988 & 1.78 & 18.2 & 5.47 & 4.62 & 1.24 & 557 & 2.01 \\
+0.3 & 0.350 & 2.42 & 6.09 & 16.0 & 1.65 & 1.28 & 186 & 2.71 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Bottom contacts}
 \label{sec:bottom}
-A bottom contact places the metal under the film, on the oxide, with the film lying over it. In the mesh the oxide and the back gate extend only under the channel, so the metal screens the gate completely from the film above it; a 0.25-nm free segment separates each contact from the film/oxide interface, and the oxide face next to the metal is a free surface. Holes enter through the vdW gap with the same transmission and pinning as top contacts, along the most favourable straight path from each contact node (\texttt{data\_v3/bottom.csv}). With the light isotropic mass the two high-barrier runs did not converge, also with 0.02-V gate steps (\texttt{data\_v3/bottom\_retry.csv}). Table~\ref{tab:bottom} compares them with the top and edge contacts of the same models.
+A bottom contact places the metal under the film, on the oxide, with the film lying over it. In the mesh the oxide and the back gate extend only under the channel, so the metal screens the gate completely from the film above it; a 0.25-nm free segment separates each contact from the film/oxide interface, and the oxide face next to the metal is a free surface. Holes enter through the vdW gap with the same transmission and pinning as top contacts, along the most favourable straight path from each contact node (\texttt{data\_v3/bottom.csv}; 0 and 0.1~eV: \texttt{data\_v3/bottom\_lowbar.csv}, anisotropic model only). With the light isotropic mass the two high-barrier runs did not converge, also with 0.02-V gate steps (\texttt{data\_v3/bottom\_retry.csv}). Table~\ref{tab:bottom} compares them with the top and edge contacts of the same models.
 
 \begin{table}[!htbp]
 \centering
@@ -406,6 +447,8 @@ A bottom contact places the metal under the film, on the oxide, with the film ly
  & & \multicolumn{3}{c}{Anisotropic mass} & \multicolumn{3}{c}{Light isotropic mass} \\
 Case & $\phi_{Bp}$ (eV) & Bottom & Top & Edge & Bottom & Top & Edge \\
 \midrule
+fixed barrier & 0.00 & 0.693 & 0.493 & 0.119 & & & \\
+fixed barrier & 0.10 & 6.74 & 1.13 & 0.165 & & & \\
 fixed barrier & 0.20 & 40.8 & 3.97 & 0.344 & 516 & 4.77 & 0.342 \\
 Pt, unpinned & 0.25 & 83.2 & 7.60 & 0.608 & 2210 & 9.52 & 0.504 \\
 Pt, interlayer & 0.52 & 3230 & 118 & 56.0 & $3.54\times10^6$ & 330 & 7.20 \\
@@ -424,6 +467,9 @@ Pt, direct & 1.05 & $1.18\times10^7$ & $3.36\times10^4$ & $9.24\times10^5$ & -- 
 \bibitem{simott} N.F.~Mott and R.W.~Gurney, \textit{Electronic Processes in Ionic Crystals}, 2nd ed., Oxford (1940).
 \bibitem{sienglish} C.D.~English, G.~Shine, V.E.~Dorgan, K.C.~Saraswat and E.~Pop, \textit{Improved contacts to MoS$_2$ transistors by ultra-high vacuum metal deposition}, Nano Lett.\ \textbf{16}, 3824 (2016), \doi{10.1021/acs.nanolett.6b01309}.
 \bibitem{sichen} Y.-H.~Chen \textit{et al.}, \textit{Oxidized-monolayer tunneling barrier for strong Fermi-level depinning in layered InSe transistors}, npj 2D Mater.\ Appl.\ \textbf{3}, 49 (2019), \doi{10.1038/s41699-019-0133-3}.
+\bibitem{simag} S.J.~Magorrian, V.~Z\'olyomi and V.I.~Fal'ko, \textit{Electronic and optical properties of two-dimensional InSe from a DFT-parametrized tight-binding model}, Phys.\ Rev.\ B \textbf{94}, 245431 (2016), \doi{10.1103/PhysRevB.94.245431}.
+\bibitem{siceferino} A.~Ceferino, K.W.~Song, S.J.~Magorrian, V.~Z\'olyomi and V.I.~Fal'ko, \textit{Crossover from weakly indirect to direct excitons in atomically thin films of InSe}, Phys.\ Rev.\ B \textbf{101}, 245432 (2020), \doi{10.1103/PhysRevB.101.245432}.
+\bibitem{sideylgat} E.~Deylgat, E.~Chen, B.~Sor\'ee and W.G.~Vandenberghe, \textit{Comparing contact resistance of edge-, top-, and hybrid-contacted two-dimensional materials}, Phys.\ Rev.\ Appl.\ \textbf{25}, 044057 (2026), \doi{10.1103/ddpx-1tt4}.
 \bibitem{siyalon} E.~Yalon \textit{et al.}, \textit{Energy dissipation in monolayer MoS$_2$ electronics}, Nano Lett.\ \textbf{17}, 3429 (2017), \doi{10.1021/acs.nanolett.7b00252}.
 \end{thebibliography}
 \end{document}

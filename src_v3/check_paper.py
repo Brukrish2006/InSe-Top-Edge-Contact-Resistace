@@ -381,12 +381,74 @@ if mgw is not None:
     q("interlayer m_c 0.17 min ratio", il[0.17].min(), 1.03, 0.01); q("interlayer m_c 0.17 max ratio", il[0.17].max(), 1.09, 0.01)
     q("interlayer m_c 0.078 min top advantage", 1 / il[0.078].max(), 1.3, 0.03)
     q("interlayer m_c 0.078 max top advantage", 1 / il[0.078].min(), 1.5, 0.04)
-    q("unpinned min edge advantage", r["unpinned"].min(), 4.5, 0.02); q("unpinned max edge advantage", r["unpinned"].max(), 12, 0.04)
-    q("unpinned ratio at m_par/m_c=69", r["unpinned"][0.078][5.35], 4.5, 0.02)
-    d = r["direct (measured)"]
-    q("direct min top advantage", 1 / d.max(), 28, 0.02); q("direct max top advantage", 1 / d.min(), 150, 0.02)
     e = mgw[mgw.geom == "edge"].pivot_table(index=["case", "m_c"], columns="m_par", values="R_tot")
     q("edge R saturation: max change 3.0->5.35 m0 (%)", 100 * (e[5.35] / e[3.0] - 1).abs().max(), 20, tol=-25)
+
+_parts = [rd(n) for n in ("mass_phase_fine", "mass_gw", "mass_heavy")]
+if all(p_ is not None for p_ in _parts):
+    head("Sec. 3.4  extended phase diagram (fine + gw + heavy) and InSe mass sets")
+    allm = pd.concat(_parts, ignore_index=True)
+    q("converged runs in extended map", float(len(allm)), 448, tol=-0.5)
+    rr = ratio(allm, ["case", "m_c", "m_par"])
+    def thr(case, mcs):
+        out = []
+        for mc_ in mcs:
+            s_ = rr[case][mc_].sort_index(); x = crossing(s_.index, s_.values)
+            if np.isfinite(x): out.append(x / mc_)
+        return out
+    t1 = thr("direct (measured)", (0.12, 0.17, 0.25, 0.4, 0.6, 0.9))
+    q("direct threshold min (m_c 0.12-0.9)", min(t1), 2.1, 0.04); q("direct threshold max", max(t1), 2.9, 0.04)
+    t2 = thr("phiB=0.8", (0.12, 0.17, 0.25, 0.4))
+    q("0.8 eV threshold min (m_c<=0.4)", min(t2), 2.7, 0.03); q("0.8 eV threshold max", max(t2), 3.0, 0.03)
+    t3 = thr("interlayer (measured)", (0.078, 0.12)); q("interlayer threshold min", min(t3), 11.3, 0.01); q("interlayer threshold max", max(t3), 11.8, 0.01)
+    q("interlayer: no crossing for m_c>=0.17 (count)", float(len(thr("interlayer (measured)", (0.17, 0.25, 0.4, 0.6, 0.9)))), 0, tol=-0.5)
+    q("unpinned: no crossing at all (count)", float(len(thr("unpinned", (0.078, 0.12, 0.17, 0.25, 0.4, 0.6, 0.9)))), 0, tol=-0.5)
+    from scipy.interpolate import RegularGridInterpolator as _RGI
+    sets = {"PL": (0.73, 0.17), "ARPES": (0.95, 0.17), "calcGWc": (0.9, 0.078), "GW": (5.35, 0.078)}
+    vals = {}
+    for case in ("direct (measured)", "interlayer (measured)", "unpinned"):
+        u = rr[case].unstack("m_par"); g = _RGI((np.log(u.index.values), np.log(u.columns.values)), np.log(u.values))
+        vals[case] = {k: float(np.exp(g([[np.log(mc_), np.log(mp_)]])[0])) for k, (mp_, mc_) in sets.items()}
+    dv = vals["direct (measured)"]; uv = vals["unpinned"]; iv = vals["interlayer (measured)"]
+    q("mass sets: direct min top advantage", 1 / max(dv.values()), 13, 0.04); q("mass sets: direct max top advantage", 1 / min(dv.values()), 32, 0.04)
+    q("mass sets: unpinned min edge advantage", min(uv.values()), 4.5, 0.02); q("mass sets: unpinned max edge advantage", max(uv.values()), 13, 0.02)
+    q("mass sets: interlayer PL (edge better)", iv["PL"], 2.9, 0.02); q("mass sets: interlayer ARPES", iv["ARPES"], 2.0, 0.02)
+    q("mass sets: interlayer calc+GWc (equal)", iv["calcGWc"], 1.0, 0.03); q("mass sets: interlayer GW (top better by)", 1 / iv["GW"], 1.5, 0.04)
+    q("PL mass ratio", 0.73 / 0.17, 4.3, 0.01); q("GW mass ratio", 5.35 / 0.078, 69, 0.01)
+
+bl = rd("bottom_lowbar")
+if bl is not None:
+    head("Sec. 3.4  bottom contacts near zero barrier (bottom_lowbar.csv)")
+    x = bl.pivot_table(index="case", columns="geom", values="R_tot")
+    q("bottom/top at 0 eV", x.loc["phiB=0.0", "bottom50"] / x.loc["phiB=0.0", "top50"], 1.4, 0.03)
+    q("bottom/top at 0.1 eV", x.loc["phiB=0.1", "bottom50"] / x.loc["phiB=0.1", "top50"], 6, 0.02)
+
+dcd = rd("deylgat_cond")
+if dcd is not None:
+    head("Sec. 3.4  Deylgat-like conditions (deylgat_cond.csv)")
+    pv = dcd.pivot_table(index=["variant", "case"], columns="geom", values="R_tot")
+    te_ = pv["top5"] / pv["edge"]
+    q("edge stays best: min top/edge", te_.min(), 6, 0.05); q("edge stays best: max top/edge", te_.max(), 71, 0.02)
+    hb = pv["hybrid5"] / pv[["top5", "edge"]].min(axis=1)
+    q("ideal edge: worst hybrid/best (Deylgat-like 0.7 eV)", hb[("deylgat", "phiB=0.7")], 49, 0.02)
+htd = rd("hybrid_tedge")
+if htd is not None and dcd is not None:
+    head("Sec. 3.4  hybrid vs edge transmission (hybrid_tedge.csv)")
+    topd = dcd[(dcd.variant == "deylgat") & (dcd.geom == "top5")].set_index("case").R_tot
+    d_ = htd[htd.variant == "deylgat"].pivot_table(index=["case", "T_edge"], columns="geom", values="R_tot")
+    d_["top5"] = [topd[c] for c, _ in d_.index]
+    e03 = d_.loc["phiB=0.3"]
+    xs_ = np.log(e03.index.values); ys_ = np.log(e03.edge.values / e03.top5.values)
+    q("T_edge where edge = top (0.3 eV)", float(np.exp(np.interp(0, ys_[::-1], xs_[::-1]))), 0.03, 0.1)
+    i_ = htd[htd.variant == "inse_aniso"]
+    t5 = i_[i_.geom == "top5"].set_index("case").R_tot
+    ii = i_[i_.geom != "top5"].pivot_table(index=["case", "T_edge"], columns="geom", values="R_tot")
+    ii["top5"] = [t5[c] for c, _ in ii.index]
+    allh = pd.concat([d_, ii])
+    ratio_hb = allh["hybrid5"] / allh[["edge", "top5"]].min(axis=1)
+    q("best hybrid gain min (%)", 100 * (1 - ratio_hb.min()), 11, 0.06)
+    q("hybrid gain in Deylgat-like device (%)", 100 * (1 - ratio_hb.loc[("phiB=0.3", 0.03)]), 4, 0.1)
+    q("hybrid worse than best, max in scan", ratio_hb.max(), 16, 0.02)
 
 am2 = rd("aniso_metals")
 if am2 is not None:
