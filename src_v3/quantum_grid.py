@@ -3,7 +3,8 @@
 Usage (from src_v3):  python quantum_grid.py <n_workers> [fine]
 Reads data_v3/qmaps/{top,edge}_{case}.csv (written by run_revision.py qmaps) and writes
 data_v3/quantum_grid.csv with the injected currents of both models for every (case, m_c, m_par).
-'fine' uses the refined numerical grid (ax 0.1 nm, ay 0.05 nm) and 36 energies.
+Both geometries inject from the same metal-like lead (isotropic m0, 1 eV below the metal Fermi level).
+'fine' uses ay = 0.05 nm and 30 energies (default: ay = 0.1 nm, 20 energies).
 """
 import os
 import sys
@@ -22,7 +23,8 @@ FINE = len(sys.argv) > 2 and sys.argv[2] == "fine"
 
 def job(a):
     case, m_c, m_par = a
-    kw = dict(ax=0.1, ay=0.05, nE=36) if FINE else dict(nE=24)
+    # metal-like lead (isotropic m0, 1 eV deep) for both geometries; edge lead needs ax <= 0.1 nm
+    kw = dict(ax=0.1, ay=0.05, nE=30, lead="metal", V_lead=-1.0) if FINE else dict(ax=0.1, ay=0.1, nE=20, lead="metal", V_lead=-1.0)
     r = {}
     for kind in ("edge", "top"):
         x, y, Ev, meta = qc.load_map(os.path.join(QD, f"{kind}_{case}.csv"))
@@ -34,7 +36,7 @@ def job(a):
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 4
     jobs = [(c, mc, mp) for mc in M_C for mp in M_PAR for c in CASES]
-    out = os.path.join(D, "quantum_grid_fine.csv" if FINE else "quantum_grid.csv")
+    out = os.path.join(D, "quantum_grid_metal_fine.csv" if FINE else "quantum_grid_metal.csv")
     with open(out, "w") as fh:
         fh.write("case,m_c,m_par,J_edge_q,J_top_q,J_edge_w,J_top_w\n")
     print(f"{len(jobs)} jobs on {n} workers -> {out}", flush=True)
