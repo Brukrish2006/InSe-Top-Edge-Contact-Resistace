@@ -153,7 +153,13 @@ def cap_ramp(n, a, length, emax):
 
 
 def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.002, V_lead=-0.5, m_lead=None,
-                    d_gap=0.3, phi_gap=2.0, buf=1.0, x_after=40.0, cap_len=25.0, cap_max=0.05, nE=36, do_wkb=True):
+                    d_gap=0.3, phi_gap=2.0, buf=1.0, x_after=40.0, cap_len=25.0, cap_max=0.05, nE=36, do_wkb=True,
+                    lead="matched"):
+    """lead="matched": reservoir with the film's own mass tensor (no mass step at the contact);
+    lead="metal": isotropic metal-like reservoir (mass m_lead, default 1.0 m0, potential V_lead) for both
+    geometries, so the mass steps at the metal/film (edge) and gap/film (top) interfaces are physical."""
+    if lead == "metal" and m_lead is None:
+        m_lead = 1.0
     """Quantum (QTBM) and WKB injected current, in common arbitrary units, of one contact on a hole-barrier map.
 
     The reservoir lead and a `buf`-nm buffer have the isotropic mass m_lead (default: DOS mass) and potential
@@ -169,13 +175,15 @@ def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.0
         nb = int(round(buf / ax))
         nx0, ny = Bq.shape
         V = np.concatenate([np.full((nb, ny), V_lead), Bq], axis=0)
-        mx = np.full((nb + nx0, ny), m_par)
-        my = np.full((nb + nx0, ny), m_c)
+        mx = np.full((nb + nx0, ny), m_par); my = np.full((nb + nx0, ny), m_c)
+        if lead == "metal":
+            mx[:nb, :] = m_lead; my[:nb, :] = m_lead
         etas = np.concatenate([np.zeros((nb, ny)), np.full((nx0, ny), eta)], axis=0)
         etas += cap_ramp(nb + nx0, ax, cap_len, cap_max)[:, None]
         H, idx = build_H(V, mx, my, ax, ay)
         bnodes = idx[0, :]
-        eps_n, chi, t_l = lead_modes(V_lead, m_par, m_c, ax, ay, ny)
+        eps_n, chi, t_l = (lead_modes(V_lead, m_lead, m_lead, ax, ay, ny) if lead == "metal"
+                           else lead_modes(V_lead, m_par, m_c, ax, ay, ny))
         nvec = np.array([1.0, 0.0]); cnodes = [(0, j) for j in range(ny)]; Tg = 1.0
         wkb_grid = (xs, ys, Bq)
     else:
@@ -184,15 +192,17 @@ def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.0
         ng = int(round(d_gap / ay)); nb = int(round(buf / ay))
         ic = int(round(Lc / ax)) + 1  # contact columns 0..ic-1
         V = np.concatenate([np.full((nx, nb), V_lead), np.full((nx, ng), phi_gap), Bq], axis=1)
-        mx = np.concatenate([np.full((nx, nb), m_par), np.ones((nx, ng)), np.full((nx, ny0), m_par)], axis=1)
-        my = np.concatenate([np.full((nx, nb), m_c), np.ones((nx, ng)), np.full((nx, ny0), m_c)], axis=1)
+        mbx, mby = (m_lead, m_lead) if lead == "metal" else (m_par, m_c)
+        mx = np.concatenate([np.full((nx, nb), mbx), np.ones((nx, ng)), np.full((nx, ny0), m_par)], axis=1)
+        my = np.concatenate([np.full((nx, nb), mby), np.ones((nx, ng)), np.full((nx, ny0), m_c)], axis=1)
         # buffer exists only above the contact; elsewhere it is part of the gap barrier
         V[ic:, :nb] = phi_gap; mx[ic:, :nb] = 1.0; my[ic:, :nb] = 1.0
         etas = np.concatenate([np.zeros((nx, nb + ng)), np.full((nx, ny0), eta)], axis=1)
         etas[:, nb + ng:] += cap_ramp(nx, ax, cap_len, cap_max)[:, None]
         H, idx = build_H(V, mx, my, ax, ay)
         bnodes = idx[:ic, 0]
-        eps_n, chi, t_l = lead_modes(V_lead, m_c, m_par, ay, ax, ic)
+        eps_n, chi, t_l = (lead_modes(V_lead, m_lead, m_lead, ay, ax, ic) if lead == "metal"
+                           else lead_modes(V_lead, m_c, m_par, ay, ax, ic))
         nvec = np.array([0.0, 1.0]); cnodes = [(i, 0) for i in range(ic)]
         Tg = math.exp(-2 * math.sqrt(phi_gap / HB2_2M0) * d_gap)  # vdW-gap WKB factor, as in the TCAD model
         wkb_grid = (xs, ys, Bq)
@@ -213,7 +223,7 @@ def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.0
     for E in Es:
         A = solve_energy(E, H, eta_sites, bnodes, eps_n, chi, t_l)
         if len(A):
-            Jq += np.mean(A) * math.exp(-E / KT) * dE
+            Jq += (np.sum(A) if lead == "metal" else np.mean(A)) * math.exp(-E / KT) * dE
     Jw = None
     if do_wkb:
         xs_, ys_, Bq_ = wkb_grid
@@ -227,7 +237,8 @@ def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.0
         for E in Es:
             El = E - Etr[Etr < E - V_lead]
             if len(El):
-                Jw += Tg * np.mean(np.exp(np.interp(El, Eg, np.log(np.clip(Tbar, 1e-300, None))))) * math.exp(-E / KT) * dE
+                Tm = np.exp(np.interp(El, Eg, np.log(np.clip(Tbar, 1e-300, None))))
+                Jw += Tg * (np.sum(Tm) if lead == "metal" else np.mean(Tm)) * math.exp(-E / KT) * dE
     return Jq, Jw
 
 
