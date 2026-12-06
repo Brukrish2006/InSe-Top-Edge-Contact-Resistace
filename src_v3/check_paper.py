@@ -523,8 +523,16 @@ qr = rd("quantum_robustness")
 if qr is not None:
     qr = qr.drop_duplicates(["variant", "m_par", "m_c"], keep="last")
     head("Sec. 3.5  robustness of the quantum ratio (quantum_robustness.csv)")
-    a_ = qr[(qr.m_par == 0.9) & (qr.variant != "film-mass lead")].edge_over_top_quantum
-    b_ = qr[(qr.m_par == 0.17) & (qr.variant != "film-mass lead")].edge_over_top_quantum
+    base_ = (qr.variant != "film-mass lead") & ~qr.variant.str.startswith("edge lead")
+    a_ = qr[(qr.m_par == 0.9) & base_].edge_over_top_quantum
+    b_ = qr[(qr.m_par == 0.17) & base_].edge_over_top_quantum
+    cov = qr[qr.variant.str.startswith("edge lead")]
+    if len(cov):
+        q("partial edge coverage, aniso min", cov[cov.m_par == 0.9].edge_over_top_quantum.min(), 0.0024, 0.03)
+        q("partial edge coverage, aniso max", cov[cov.m_par == 0.9].edge_over_top_quantum.max(), 0.0046, 0.03)
+        q("partial edge coverage, iso min", cov[cov.m_par == 0.17].edge_over_top_quantum.min(), 1.2, 0.03)
+        q("partial edge coverage, iso max", cov[cov.m_par == 0.17].edge_over_top_quantum.max(), 2.9, 0.03)
+        q("film-mass lead top advantage (x)", 1 / qr[(qr.variant == "film-mass lead") & (qr.m_par == 0.9)].edge_over_top_quantum.iloc[-1], 9, 0.05)
     q("aniso min", a_.min(), 0.0038, 0.05); q("aniso max", a_.max(), 0.0064, 0.05)
     q("iso min", b_.min(), 2.8, 0.03); q("iso max", b_.max(), 3.8, 0.03)
     fm = qr[qr.variant == "film-mass lead"].set_index("m_par").edge_over_top_quantum

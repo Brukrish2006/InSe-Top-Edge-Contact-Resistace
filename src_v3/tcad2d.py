@@ -561,8 +561,8 @@ class Device:
             self._dg_contacts()
         self._paths()
         self._solve()            # carriers with T held at T0 (no heat equation yet)
-        if self.dg:
-            self.enable_dg()
+        if self.dg and not P.get("dg_defer", True):
+            self.enable_dg()     # default: classical until enable_dg() is called at the operating point
         if self.thermal:
             self._build_thermal(two_d)
             self._solve()
@@ -638,26 +638,30 @@ class Device:
                 _cnm(d, c, f"{c}_dgbc", "Lambda", ["Lambda"])
                 ds.contact_equation(device=d, contact=c, name="DGE", node_model=f"{c}_dgbc")
 
-    def enable_dg(self, step=0.05, min_step=1e-3):
-        """Ramp the density-gradient coefficients from 0 (classical) to full strength."""
+    def enable_dg(self, step=0.02, min_step=1e-4):
+        """Ramp the density-gradient coefficients from 0 (classical) to full strength at the present bias,
+        updating the nonlocal tunnelling after each step (it sees the effective band edge psi + Lambda)."""
         d = self.name
-        cur = 0.0
+        cur = float(getattr(self, "dg_cur", 0.0))
         while cur < 1.0 - 1e-12:
             tgt = min(1.0, cur + step)
             ds.set_parameter(device=d, name="dg_scale", value=tgt)
             try:
-                self._solve(it=80)
+                self._solve(it=100)
+                self.update_tunnel(iters=3, tol=1e-2)
                 cur = tgt
-                step = min(step * 1.6, 0.3)
-            except Exception:
+                self.dg_cur = cur
+                step = min(step * 1.5, 0.2)
+            except Exception as e:
                 ds.set_parameter(device=d, name="dg_scale", value=cur)
                 step /= 2
                 if step < min_step:
-                    raise RuntimeError(f"density-gradient ramp failed at scale {cur:.3g}")
+                    raise RuntimeError(f"density-gradient ramp failed at scale {cur:.4g}: {str(e)[:120]}")
                 try:
-                    self._solve(it=80)
+                    self._solve(it=100)
                 except Exception:
                     pass
+        self.update_tunnel()
         self.dg_on = True
 
     def _build_thermal(self, two_d):

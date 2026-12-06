@@ -15,3 +15,9 @@ variant,m_par,m_c,edge_over_top_quantum
 "buffer 3 nm",0.17,0.17,3.37529
 "film-mass lead",0.9,0.17,0.115871
 "film-mass lead",0.17,0.17,30.81
+"edge lead on oxide-side half",0.9,0.17,0.00348151
+"edge lead on oxide-side half",0.17,0.17,2.09449
+"edge lead on top half",0.9,0.17,0.00238451
+"edge lead on top half",0.17,0.17,1.18515
+"edge lead on middle 60%",0.9,0.17,0.00463431
+"edge lead on middle 60%",0.17,0.17,2.91115

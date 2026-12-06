@@ -49,6 +49,8 @@ def run_dev(spec):
                     dv._ramp("gate_bias", "vg", st["VG"], spec["vg_step"], max_step=2 * spec["vg_step"])
                 else:
                     dv.set_gate(st["VG"])
+            if getattr(dv, "dg", False) and not getattr(dv, "dg_on", False):
+                dv.enable_dg()  # density gradient switched on at the gate operating point
             if "V" in st:
                 dv.set_bias(st["V"])
             if "heat_step" in st:

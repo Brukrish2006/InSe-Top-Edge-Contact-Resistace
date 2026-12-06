@@ -224,11 +224,14 @@ rows = [f"{a} & {m:g} & {r_['min']:.3f}--{r_['max']:.3f} " + r"\\" for (a, m), r
 write("tab_qval", "\n".join(rows) + "\n")
 p_ = os.path.join(D, "quantum_robustness.csv")
 if os.path.exists(p_):
-    qr = pd.read_csv(p_).pivot_table(index="variant", columns="m_par", values="edge_over_top_quantum")
-    order = ["baseline", "V_lead -2 eV, 0.05 nm grid", "V_lead -0.5 eV", "lead mass 0.5 m0", "lead mass 2 m0", "absorption x5", "buffer 3 nm", "film-mass lead"]
+    qr = pd.read_csv(p_).drop_duplicates(["variant", "m_par", "m_c"], keep="last").pivot_table(index="variant", columns="m_par", values="edge_over_top_quantum")
+    order = ["baseline", "V_lead -2 eV, 0.05 nm grid", "V_lead -0.5 eV", "lead mass 0.5 m0", "lead mass 2 m0", "absorption x5", "buffer 3 nm", "edge lead on oxide-side half", "edge lead on top half",
+             "edge lead on middle 60%", "film-mass lead"]
     names = {"baseline": "baseline (lead 1~$m_0$, 1~eV deep; 0.1-nm grid)", "V_lead -2 eV, 0.05 nm grid": "lead 2~eV deep, 0.05-nm grid",
              "V_lead -0.5 eV": "lead 0.5~eV deep", "lead mass 0.5 m0": "lead mass 0.5~$m_0$", "lead mass 2 m0": "lead mass 2~$m_0$",
              "absorption x5": r"absorption $\eta\times5$", "buffer 3 nm": "3-nm lead buffer",
-             "film-mass lead": "lead with the film mass tensor, 0.5~eV deep"}
+             "film-mass lead": "lead with the film mass tensor, 0.5~eV deep",
+             "edge lead on oxide-side half": "edge metal on the oxide-side half of the face", "edge lead on top half": "edge metal on the upper half of the face",
+             "edge lead on middle 60%": r"edge metal on the middle 60\% of the face"}
     rows = [f"{names[v]} & {f(qr.loc[v, 0.9], 2)} & {f(qr.loc[v, 0.17], 2)} " + r"\\" for v in order if v in qr.index]
     write("tab_qrob", "\n".join(rows) + "\n")

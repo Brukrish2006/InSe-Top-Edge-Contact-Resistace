@@ -51,6 +51,10 @@ if __name__ == "__main__":
             try:
                 dv = m.Device(kind, P=P, Phi_M=r.PT, Lc=50 * s.NM, gate=s.GATE)
                 dv._ramp("gate_bias", "vg", -3.0, 0.1, max_step=0.2)
+                if var.startswith("dg"):
+                    t1 = time.time()
+                    dv.enable_dg()
+                    print(f"  {var} {kind}: density gradient on at V_G=-3 V ({time.time() - t1:.0f} s)", flush=True)
                 dv.set_bias(0.05)
                 R = dv.decompose()["R_tot"]
                 I, Ip, In, It = dv.current()
