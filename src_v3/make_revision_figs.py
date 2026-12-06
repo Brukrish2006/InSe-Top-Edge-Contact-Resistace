@@ -40,7 +40,7 @@ for (geom, var), col, ls, lab in [(("edge", "shared"), BLUE, "-", "Edge"), (("to
                                   (("edge", "indep_edge"), BLUE, ":", r"Edge, indep. $S$")]:
     y = np.sort(np.log10(u[(u.geom == geom) & (u.variant == var)].R_tot.values))
     ax[0].plot(y, np.arange(1, len(y) + 1) / len(y), color=col, ls=ls, label=lab)
-ax[0].set_xlabel(r"$\log_{10}R_{\rm tot}$ ($\Omega$cm)"); ax[0].set_ylabel("Cumulative fraction")
+ax[0].set_xlabel(r"$\log_{10}R_{\rm tot}$ ($\Omega\cdot$cm)"); ax[0].set_ylabel("Cumulative fraction")
 ax[0].legend(frameon=False, loc="lower right", fontsize=6.5, handlelength=1.6); ax[0].set_title("(a)", loc="left", fontsize=9)
 sh = u[u.variant == "shared"].pivot_table(index="sample", columns="geom", values="R_tot").dropna()
 ie = u[u.variant == "indep_edge"].set_index("sample").R_tot
@@ -49,7 +49,7 @@ j = sh.index.intersection(ie.index)
 ax[1].loglog(sh.loc[j, "top50"], ie.loc[j], "^", color=GREEN, ms=2.8, alpha=0.6, mfc="none", label=r"independent $S_{\rm edge}$")
 lim = [min(sh.min().min(), ie.min()) / 3, sh["top50"].max() * 3]
 ax[1].plot(lim, lim, color=INK, lw=0.8); ax[1].set_xlim(lim); ax[1].set_ylim(lim)
-ax[1].set_xlabel(r"$R_{\rm tot}^{\rm top}$ ($\Omega$cm)"); ax[1].set_ylabel(r"$R_{\rm tot}^{\rm edge}$ ($\Omega$cm)")
+ax[1].set_xlabel(r"$R_{\rm tot}^{\rm top}$ ($\Omega\cdot$cm)"); ax[1].set_ylabel(r"$R_{\rm tot}^{\rm edge}$ ($\Omega\cdot$cm)")
 ax[1].legend(frameon=False, loc="upper left", fontsize=7); ax[1].set_title("(b)", loc="left", fontsize=9)
 par = ["cnl_off", "mh", "S", "eps_r", "dEV", "Phi_vdW", "d_vdW", "rmu", "mu_p", "NA"]
 lab = {"cnl_off": "pin. level", "mh": "$m_h$", "S": "$S$", "eps_r": r"$\varepsilon_r$", "dEV": r"$\Delta E_V$",
@@ -92,7 +92,7 @@ for c, ls in (("interlayer (measured)", "-"), ("direct (measured)", "--")):
     for geom, col, mk in (("edge", BLUE, "o"), ("top50", ORANGE, "s")):
         d = lt[(lt["case"] == c) & (lt.geom == geom)].sort_values("layers")
         ax[1].semilogy(d.layers, d.R_tot, color=col, ls=ls, marker=mk, ms=3.5, mfc=col if geom == "edge" else "white")
-ax[1].set_xticks([3, 4, 6, 8, 12]); ax[1].set_xlabel("Layers"); ax[1].set_ylabel(r"On-state $R_{\rm tot}$ ($\Omega$cm)")
+ax[1].set_xticks([3, 4, 6, 8, 12]); ax[1].set_xlabel("Layers"); ax[1].set_ylabel(r"On-state $R_{\rm tot}$ ($\Omega\cdot$cm)")
 ax[1].legend(handles=[Line2D([], [], color=INK, ls="-", label="oxide interlayer"), Line2D([], [], color=INK, ls="--", label="direct")],
              frameon=False, fontsize=7, loc="upper left", ncol=1)
 ax[1].set_ylim(1, 1e12)
@@ -103,7 +103,7 @@ for frac, col in ((0.2, GREEN), (0.32, INK), (0.5, YELLOW)):
         d = rf[(np.isclose(rf.dEv_frac, frac)) & (rf.geom == geom)].sort_values("layers")
         ax[2].plot(d.layers, d.R_tot, color=col, ls=ls, marker=mk, ms=3.5, mfc=col if geom == "edge" else "white",
                    label=f"VB share {frac}" if geom == "top50" else None)
-ax[2].set_xticks([3, 4, 6, 8, 12]); ax[2].set_xlabel("Layers"); ax[2].set_ylabel(r"On-state $R_{\rm tot}$ ($\Omega$cm)")
+ax[2].set_xticks([3, 4, 6, 8, 12]); ax[2].set_xlabel("Layers"); ax[2].set_ylabel(r"On-state $R_{\rm tot}$ ($\Omega\cdot$cm)")
 ax[2].set_ylim(0.1, 2.6); ax[2].legend(frameon=False, fontsize=6.5, loc="upper left")
 ax[2].set_title("(c) Reference, 5 eV", loc="left", fontsize=9)
 save(fig, "fig14_measured_alignment")
@@ -246,12 +246,12 @@ try:
     for col, c_, lab_ in (("edge", BLUE, "Edge"), ("top50", ORANGE, "Top, 50 nm")):
         y = np.sort(np.log10(sh[col].values))
         ax[0].plot(y, np.arange(1, len(y) + 1) / len(y), color=c_, label=lab_)
-    ax[0].set_xlabel(r"$\log_{10}R_{\rm tot}$ ($\Omega$cm)"); ax[0].set_ylabel("Cumulative fraction")
+    ax[0].set_xlabel(r"$\log_{10}R_{\rm tot}$ ($\Omega\cdot$cm)"); ax[0].set_ylabel("Cumulative fraction")
     ax[0].legend(frameon=False, fontsize=7, loc="lower right"); ax[0].set_title("(a)", loc="left", fontsize=9)
     sc = ax[1].scatter(sh["top50"], sh["edge"], c=mi.reindex(sh.index), cmap="viridis", s=8, vmin=0.3, vmax=1.5)
     lim = [sh.min().min() / 3, sh.max().max() * 3]
     ax[1].plot(lim, lim, color=INK, lw=0.8); ax[1].set_xscale("log"); ax[1].set_yscale("log"); ax[1].set_xlim(lim); ax[1].set_ylim(lim)
-    ax[1].set_xlabel(r"$R_{\rm tot}^{\rm top}$ ($\Omega$cm)"); ax[1].set_ylabel(r"$R_{\rm tot}^{\rm edge}$ ($\Omega$cm)")
+    ax[1].set_xlabel(r"$R_{\rm tot}^{\rm top}$ ($\Omega\cdot$cm)"); ax[1].set_ylabel(r"$R_{\rm tot}^{\rm edge}$ ($\Omega\cdot$cm)")
     cb = fig.colorbar(sc, ax=ax[1], pad=0.02, fraction=0.06); cb.set_label(r"$m_\parallel$ ($m_0$)", fontsize=8); cb.ax.tick_params(labelsize=7)
     ax[1].set_title("(b)", loc="left", fontsize=9)
     r = (sh["edge"] / sh["top50"])
@@ -281,7 +281,7 @@ try:
     fig, ax = plt.subplots(1, 4, figsize=(6.5, 2.75), sharey=True)
     from matplotlib.colors import TwoSlopeNorm
     from matplotlib.lines import Line2D
-    norm = TwoSlopeNorm(vmin=-3, vcenter=0, vmax=3)
+    norm = TwoSlopeNorm(vmin=-4, vcenter=0, vmax=4)
     # published InSe hole-mass sets (m_par, m_c): experiment, ARPES in-plane + bulk c, calc in-plane + GW c, GW
     msets = [((0.73, 0.17), "s", "experiment (acceptor PL)", (0.09, 0.03)), ((0.95, 0.17), "*", "ARPES / calc. in-plane, bulk $m_c$", None),
              ((0.9, 0.078), "o", "calc. in-plane, GW $m_c$", None), ((5.35, 0.078), "D", "GW (bulk)", None)]
@@ -290,7 +290,7 @@ try:
         r = np.log10(d["top50"] / d["edge"]).unstack("m_par")
         mc = r.index.values; mpar = r.columns.values
         pb = float(mp[(mp["case"] == case) & (mp.geom == "edge")].phiBp.iloc[0])
-        im = ax[k].pcolormesh(np.log10(mpar), np.log10(mc), np.clip(r.values, -3, 3), cmap="RdBu", norm=norm, shading="nearest")
+        im = ax[k].pcolormesh(np.log10(mpar), np.log10(mc), np.clip(r.values, -4, 4), cmap="RdBu", norm=norm, shading="nearest")
         if np.nanmin(r.values) < 0 < np.nanmax(r.values):
             ax[k].contour(np.log10(mpar), np.log10(mc), np.ma.masked_invalid(r.values), levels=[0], colors=INK, linewidths=1.2)
         for (mp_, mc_), mk_, lab_, err in msets:

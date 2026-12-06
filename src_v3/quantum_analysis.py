@@ -96,7 +96,7 @@ def tables(dd, q):
 def figure(dd, q):
     norm = TwoSlopeNorm(vmin=-4, vcenter=0, vmax=4)
     fig = plt.figure(figsize=(6.8, 2.9))
-    gs = fig.add_gridspec(1, 6, width_ratios=[1, 1, 1, 0.07, 0.62, 1.35], wspace=0.28)
+    gs = fig.add_gridspec(1, 6, width_ratios=[1, 1, 1, 0.07, 0.95, 1.35], wspace=0.28)
     axs = [fig.add_subplot(gs[0, k]) for k in range(3)]
     titles = {"unpinned": "(a) Pt, unpinned", "interlayer": "(b) Pt, interlayer", "phiB0.8": "(c) 0.8 eV"}
     pb = {"unpinned": 0.25, "interlayer": 0.52, "phiB0.8": 0.80}
@@ -148,6 +148,68 @@ def figure(dd, q):
     print("saved fig20_quantum")
 
 
+def subband(case, mc, xc=20.0):
+    """Lowest 1D subband across the film at x = xc (mid-channel) of an edge map: (y, V, E1, |psi|^2)."""
+    import quantum_check as qc
+    x, y, Ev, _ = qc.load_map(os.path.join(D, "qmaps", f"edge_{case}.csv"))
+    col = -Ev[np.argmin(abs(x - xc)), :]; ok = np.isfinite(col)
+    yy, cc = y[ok], col[ok]
+    yi = np.linspace(yy.min(), yy.max(), 400); Vi = np.interp(yi, yy, cc); h = yi[1] - yi[0]
+    t = qc.HB2_2M0 / (mc * h * h)
+    Hm = np.diag(Vi + 2 * t) - np.diag(np.full(len(yi) - 1, t), 1) - np.diag(np.full(len(yi) - 1, t), -1)
+    w, v = np.linalg.eigh(Hm)
+    return yi, Vi, w[0], v[:, 0] ** 2 / (v[:, 0] ** 2).max()
+
+
+def confinement(q):
+    """Fig. 21: confinement of the gate-induced hole sheet and the suppression of edge injection."""
+    import sys
+    sys.path.insert(0, H)
+    kT = 0.025852
+    q = q.assign(e=q.J_edge_q / q.J_edge_w)
+    med = q.pivot_table(index="m_c", columns="case", values="e", aggfunc="median")
+    rows = []
+    for c in med.columns:
+        for mc in med.index:
+            yi, Vi, E1, _ = subband(c, mc)
+            rows.append(dict(case=c, m_c=mc, shift=E1 - Vi.min(), boltz=np.exp(-(E1 - Vi.min()) / kT), median_edge_QW=med.loc[mc, c]))
+    cf = pd.DataFrame(rows); cf.to_csv(os.path.join(D, "confinement_summary.csv"), index=False)
+    fig, ax = plt.subplots(1, 2, figsize=(6.5, 2.7), gridspec_kw=dict(width_ratios=[1, 1.15], wspace=0.35))
+    yi, Vi, _, _ = subband("interlayer", 0.17)
+    ax[0].plot(yi, Vi, color=INK, lw=1.6, label="classical band edge")
+    for mc, col in ((0.078, BLUE), (0.17, YELLOW), (0.9, GREEN)):
+        _, _, E1, p2 = subband("interlayer", mc)
+        m = p2 > 0.01
+        ax[0].plot(yi[m], E1 + 0.06 * p2[m], color=col, lw=1.0)
+        ax[0].hlines(E1, yi[m].min(), yi.max(), color=col, lw=1.0, ls="--")
+        ax[0].text(0.15, E1 - 0.03, f"$m_c$={mc:g}", color=col, fontsize=6.5)
+    ax[0].axhline(0, color=GREY, lw=0.6)
+    ax[0].set_xlim(0, yi.max()); ax[0].set_ylim(-0.15, 0.45)
+    ax[0].set_xlabel("$y$ (nm), oxide at right"); ax[0].set_ylabel("hole potential energy (eV)")
+    ax[0].set_title("(a) mid-channel, Pt with interlayer", loc="left", fontsize=8)
+    from matplotlib.lines import Line2D as _L
+    ax[0].legend(handles=[_L([], [], color=INK, lw=1.6, label="classical band edge"), _L([], [], color=GREY, lw=1.0, ls="--", label="lowest subband $E_1$"),
+                          _L([], [], color=GREY, lw=1.0, label=r"$|\psi_1|^2$ (scaled)")], frameon=False, fontsize=6.3, loc="upper right")
+    cols = {"unpinned": BLUE, "interlayer": YELLOW, "phiB0.8": INK}
+    pb = {"unpinned": 0.25, "interlayer": 0.52, "phiB0.8": 0.80}
+    mk = {"unpinned": "o", "interlayer": "s", "phiB0.8": "^"}
+    for c in ("unpinned", "interlayer", "phiB0.8"):
+        t = cf[cf.case == c]
+        ax[1].loglog(t.m_c, t.median_edge_QW, mk[c], color=cols[c], ms=4.5, label=f"quantum/WKB, {pb[c]:.2f} eV")
+    t = cf[cf.case == "interlayer"]
+    ax[1].loglog(t.m_c, t.boltz, color=GREY, lw=1.3, ls="--", label=r"$\exp(-\Delta E_1/kT)$")
+    ax[1].set_xlabel(r"$m_c$ ($m_0$)"); ax[1].set_ylabel("edge injection, quantum/WKB (median)")
+    ax[1].set_xticks([0.078, 0.17, 0.4, 0.9]); ax[1].set_xticklabels(["0.078", "0.17", "0.4", "0.9"])
+    ax[1].xaxis.set_minor_formatter(plt.NullFormatter())
+    ax[1].set_title("(b) suppression of edge injection", loc="left", fontsize=8)
+    ax[1].legend(frameon=False, fontsize=6.3, loc="lower right"); ax[1].grid(True, color="#e4e4e0", lw=0.6)
+    for ext in ("pdf", "png"):
+        fig.savefig(os.path.join(F, f"fig21_confinement.{ext}"), bbox_inches="tight")
+    plt.close(fig)
+    print("saved fig21_confinement")
+    return cf
+
+
 if __name__ == "__main__":
     dd, q = load()
     thr, sets = tables(dd, q)
@@ -160,3 +222,5 @@ if __name__ == "__main__":
         print(f"{qc_:10s} edge Q/W: min {e.min():.2g} median {e.median():.2g} max {e.max():.2g} | "
               f"top Q/W: min {t.min():.2g} median {t.median():.2g} max {t.max():.2g}")
     figure(dd, q)
+    cf = confinement(q)
+    print(cf.to_string(float_format=lambda v: f"{v:.3g}"))

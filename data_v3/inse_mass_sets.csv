@@ -4,22 +4,22 @@ direct (measured),ARPES,0.95,0.17,drift-diffusion,0.004094486305524632
 direct (measured),calc+GWc,0.9,0.078,drift-diffusion,0.0003067177810687937
 direct (measured),GW,5.35,0.078,drift-diffusion,7.967424362102233e-09
 interlayer (measured),PL,0.73,0.17,drift-diffusion,1.3613126983717543
-interlayer (measured),ARPES,0.95,0.17,drift-diffusion,0.6179215105464864
+interlayer (measured),ARPES,0.95,0.17,drift-diffusion,0.6179215105464863
 interlayer (measured),calc+GWc,0.9,0.078,drift-diffusion,0.07237740406435648
-interlayer (measured),GW,5.35,0.078,drift-diffusion,0.0004276681670933577
+interlayer (measured),GW,5.35,0.078,drift-diffusion,0.00042766816709335773
 phiB=0.8,PL,0.73,0.17,drift-diffusion,0.07344086800137228
-phiB=0.8,ARPES,0.95,0.17,drift-diffusion,0.018588767751826326
-phiB=0.8,calc+GWc,0.9,0.078,drift-diffusion,0.0014576141977428662
+phiB=0.8,ARPES,0.95,0.17,drift-diffusion,0.018588767751826323
+phiB=0.8,calc+GWc,0.9,0.078,drift-diffusion,0.001457614197742866
 phiB=0.8,GW,5.35,0.078,drift-diffusion,5.209191033535548e-07
 unpinned,PL,0.73,0.17,drift-diffusion,9.16801820307225
-unpinned,ARPES,0.95,0.17,drift-diffusion,7.376425554528075
+unpinned,ARPES,0.95,0.17,drift-diffusion,7.3764255545280735
 unpinned,calc+GWc,0.9,0.078,drift-diffusion,2.0682813334808112
-unpinned,GW,5.35,0.078,drift-diffusion,0.24830205616966455
-unpinned,PL,0.73,0.17,WKB injection,15.37089442787424
-unpinned,ARPES,0.95,0.17,WKB injection,11.147366873622621
+unpinned,GW,5.35,0.078,drift-diffusion,0.24830205616966453
+unpinned,PL,0.73,0.17,WKB injection,15.370894427873735
+unpinned,ARPES,0.95,0.17,WKB injection,11.147366873622348
 unpinned,calc+GWc,0.9,0.078,WKB injection,3.0846956209283793
-unpinned,GW,5.35,0.078,WKB injection,0.24708206940130825
-unpinned,PL,0.73,0.17,quantum injection,0.04919453725254286
+unpinned,GW,5.35,0.078,WKB injection,0.247082069401372
+unpinned,PL,0.73,0.17,quantum injection,0.04919453725254288
 unpinned,ARPES,0.95,0.17,quantum injection,0.026601071189750594
 unpinned,calc+GWc,0.9,0.078,quantum injection,0.007616062835584295
 unpinned,GW,5.35,0.078,quantum injection,0.0009102094553521311
@@ -29,7 +29,7 @@ interlayer (measured),calc+GWc,0.9,0.078,WKB injection,0.07180587365992482
 interlayer (measured),GW,5.35,0.078,WKB injection,0.0005991010892072332
 interlayer (measured),PL,0.73,0.17,quantum injection,0.010278103256888691
 interlayer (measured),ARPES,0.95,0.17,quantum injection,0.003565170378239168
-interlayer (measured),calc+GWc,0.9,0.078,quantum injection,0.00020250953982774037
+interlayer (measured),calc+GWc,0.9,0.078,quantum injection,0.00020250953982773999
 interlayer (measured),GW,5.35,0.078,quantum injection,2.7936447707223927e-06
 phiB=0.8,PL,0.73,0.17,WKB injection,0.10862552496277482
 phiB=0.8,ARPES,0.95,0.17,WKB injection,0.03191945265252669

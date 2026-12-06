@@ -162,7 +162,7 @@ if pn is not None:
         ax.semilogy(d.Phi_M, d.R_tot, color=C[0], alpha=1 - 0.2 * k, marker="o", ls=["-", "--", "-.", ":"][k], label=f"edge, $S_{{edge}}$={Se}")
     for k, St in enumerate((1.0, 0.5)):
         d = pn[(pn.geom == "top50") & np.isclose(pn.get("S_top"), St)].sort_values("Phi_M")
-        ax.semilogy(d.Phi_M, d.R_tot, color=C[1], alpha=1 - 0.4 * k, marker="s", ls="--", label=f"top 50, $S_{{top}}$={St}")
+        ax.semilogy(d.Phi_M, d.R_tot, color=C[1], alpha=1 - 0.4 * k, marker="s", ls="--", label=f"top, 50 nm, $S_{{top}}$={St}")
     ax.set_xlabel("$\\Phi_M$ (eV)"); ax.set_ylabel("$R_{\\rm tot}$ ($\\Omega\\cdot$cm)"); ax.legend(frameon=False, fontsize=7)
     save(fig, "fig5_pinning_top_vs_edge")
 

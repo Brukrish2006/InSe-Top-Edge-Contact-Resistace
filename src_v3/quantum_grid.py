@@ -1,6 +1,7 @@
 """Quantum (QTBM) vs straight-path WKB edge/top comparison over the hole-mass grid, in parallel.
 
-Usage (from src_v3):  python quantum_grid.py <n_workers> [fine]
+Usage (from src_v3):  python quantum_grid.py <n_workers> [fine] [case,case,...]
+(with a case list the output is quantum_grid_metal_fine_<cases>.csv, e.g. python quantum_grid.py 20 fine direct)
 Reads data_v3/qmaps/{top,edge}_{case}.csv (written by run_revision.py qmaps) and writes
 data_v3/quantum_grid.csv with the injected currents of both models for every (case, m_c, m_par).
 Both geometries inject from the same metal-like lead (isotropic m0, 1 eV below the metal Fermi level).
@@ -15,7 +16,7 @@ import quantum_check as qc  # noqa: E402
 
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data_v3")
 QD = os.path.join(D, "qmaps")
-CASES = ("unpinned", "interlayer", "phiB0.8")
+CASES = tuple(sys.argv[3].split(",")) if len(sys.argv) > 3 else ("unpinned", "interlayer", "phiB0.8")
 M_C = (0.078, 0.12, 0.17, 0.25, 0.4, 0.6, 0.9)
 M_PAR = (0.3, 0.45, 0.6, 0.9, 1.3, 1.9, 3.0, 5.35)
 FINE = len(sys.argv) > 2 and sys.argv[2] == "fine"
@@ -36,7 +37,8 @@ def job(a):
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 4
     jobs = [(c, mc, mp) for mc in M_C for mp in M_PAR for c in CASES]
-    out = os.path.join(D, "quantum_grid_metal_fine.csv" if FINE else "quantum_grid_metal.csv")
+    sfx = "" if len(sys.argv) <= 3 else "_" + "_".join(CASES)
+    out = os.path.join(D, ("quantum_grid_metal_fine" if FINE else "quantum_grid_metal") + sfx + ".csv")
     with open(out, "w") as fh:
         fh.write("case,m_c,m_par,J_edge_q,J_top_q,J_edge_w,J_top_w\n")
     print(f"{len(jobs)} jobs on {n} workers -> {out}", flush=True)

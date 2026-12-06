@@ -61,10 +61,11 @@ def run_dev(spec):
                 os.makedirs(qd, exist_ok=True)
                 psi = dv.nodev("Potential"); ph = dv._phi()
                 fn = os.path.join(qd, st["dump"] + ".csv")
+                lam = dv.nodev("Lambda") if getattr(dv, "dg", False) else np.zeros(len(psi))
                 with open(fn, "w") as fh:
-                    fh.write("x_nm,y_nm,Ev_eV,phip_V\n")
-                    for xx, yy, pp, qq in zip(dv.nodev("x"), dv.nodev("y"), psi, ph["phip"]):
-                        fh.write(f"{xx * 1e7:.5f},{yy * 1e7:.5f},{-pp + dv.Cv:.6f},{qq:.6f}\n")
+                    fh.write("x_nm,y_nm,Ev_eV,phip_V,Lambda_V\n")
+                    for xx, yy, pp, qq, ll in zip(dv.nodev("x"), dv.nodev("y"), psi, ph["phip"], lam):
+                        fh.write(f"{xx * 1e7:.5f},{yy * 1e7:.5f},{-pp + dv.Cv:.6f},{qq:.6f},{ll:.6f}\n")
                 with open(fn.replace(".csv", "_meta.txt"), "w") as fh:
                     g_ = dv.geo
                     fh.write(f"kind={kind}\nphiBp={dv.phiBp}\nT_vdW={dv.T_vdW}\nEg={dv.Eg}\nt_nm={g_['t'] * 1e7}\n"
@@ -872,7 +873,11 @@ def tasks_qmaps():
     pc = s.pin_cases()
     T = []
     cases = [("phiB=0.8", Ev - 0.8, dict(s.LIT))]
-    for case in ("unpinned", "interlayer (measured)"):
+    sel = os.environ.get("QMAP_CASES", "unpinned,interlayer,phiB=0.8").split(",")
+    cases = [cs for cs in cases if cs[0].split()[0] in sel]
+    for case in ("unpinned", "interlayer (measured)", "direct (measured)"):
+        if case.split()[0] not in sel:
+            continue
         c = pc[case]
         cases.append((case, PT, dict(s.LIT, S_top=c["S"], S_edge=c["S"], Phi_CNL=c["CNL"])))
     for case, Phi, P0 in cases:
@@ -886,7 +891,45 @@ def tasks_qmaps():
     return T
 
 
-STUDIES = {"uq_gated": tasks_uq_gated, "gase_phase": tasks_gase_phase, "qmaps": tasks_qmaps, "hybrid_tedge": tasks_hybrid_tedge, "deylgat_cond": tasks_deylgat_cond, "bottom_lowbar": tasks_bottom_lowbar, "mass_heavy": tasks_mass_heavy, "bottom_retry": tasks_bottom_retry, "bottom": tasks_bottom, "mass_gw": tasks_mass_gw, "image_aniso": tasks_image_aniso, "image_force": tasks_image_force, "hybrid_overlap": tasks_hybrid_overlap, "thermal_lit": tasks_thermal_lit, "mesh_convergence": tasks_mesh_convergence,
+INSE_SETS = {"PL": (0.73, 0.17), "ARPES": (0.95, 0.17), "calcGWc": (0.9, 0.078), "GW": (5.35, 0.078)}
+
+
+def _set_cases():
+    Ev = s.lit_Ev()
+    pc = s.pin_cases()
+    cases = [("phiB=0.8", "phiB0.8", Ev - 0.8, dict(s.LIT))]
+    for case, key in (("unpinned", "unpinned"), ("interlayer (measured)", "interlayer"), ("direct (measured)", "direct")):
+        c = pc[case]
+        cases.append((case, key, PT, dict(s.LIT, S_top=c["S"], S_edge=c["S"], Phi_CNL=c["CNL"])))
+    return cases
+
+
+def tasks_dg_sets():
+    """Published InSe hole-mass sets at four barriers: classical drift-diffusion and density-gradient
+    (quantum-corrected) drift-diffusion, each self-consistent with the set's own masses; the band-edge maps
+    are written for the quantum injection calculation (quantum_sets.py). dg_r3: r = 3 coefficient (interlayer)."""
+    sel = os.environ.get("DG_VARIANTS", "classical,dg,dg_r3,dg_wall").split(",")
+    T = []
+    for case, key, Phi, P0 in _set_cases():
+        for sk, (m_par, m_c) in INSE_SETS.items():
+            for var, extra in (("classical", {}), ("dg", dict(dg=True, dg_r=1.0)), ("dg_r3", dict(dg=True, dg_r=3.0)),
+                               ("dg_wall", dict(dg=True, dg_r=1.0, dg_contact_wall=True))):
+                if var not in sel or (var in ("dg_r3", "dg_wall") and key != "interlayer"):
+                    continue
+                for kind in GEOMS:
+                    if var == "dg_wall" and kind == "edge":  # the variant changes only top contacts
+                        continue
+                    P = _tensor(dict(P0, thermal=False, **extra), m_par, m_c=m_c, disp="kane", obl=True)
+                    steps = [{"VG": -3.0, "save": False}, {"V": 0.05}]
+                    if var in ("classical", "dg"):
+                        steps[1]["dump"] = f"{var}_{kind}_{key}_{sk}"
+                    sp = _spec("dg_sets", kind, Phi, P, dict(case=case, set=sk, m_par=m_par, m_c=m_c, variant=var), steps)
+                    sp["vg_step"] = 0.1
+                    T.append(sp)
+    return T
+
+
+STUDIES = {"dg_sets": tasks_dg_sets, "uq_gated": tasks_uq_gated, "gase_phase": tasks_gase_phase, "qmaps": tasks_qmaps, "hybrid_tedge": tasks_hybrid_tedge, "deylgat_cond": tasks_deylgat_cond, "bottom_lowbar": tasks_bottom_lowbar, "mass_heavy": tasks_mass_heavy, "bottom_retry": tasks_bottom_retry, "bottom": tasks_bottom, "mass_gw": tasks_mass_gw, "image_aniso": tasks_image_aniso, "image_force": tasks_image_force, "hybrid_overlap": tasks_hybrid_overlap, "thermal_lit": tasks_thermal_lit, "mesh_convergence": tasks_mesh_convergence,
            "thickness_lit": tasks_thickness_lit, "inse_electron": tasks_inse_electron,
            "chen2019": tasks_chen2019, "chen2019_300K": tasks_chen2019_300K,
            "chen2019_mu": tasks_chen2019_mu,

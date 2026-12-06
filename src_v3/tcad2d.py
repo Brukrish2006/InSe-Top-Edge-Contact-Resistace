@@ -87,6 +87,11 @@ DEFAULTS = dict(
     img_dmin=0.2e-7,
     img_eps_in=None,         # in-plane permittivity for the image potential (None: eps_r)
     img_eps_c=None,          # c-axis permittivity for the image potential (None: eps_r)         # cm, cut-off distance of the image potential
+    # density-gradient (quantum-corrected) holes: Lambda_p = -2 div(b grad sqrt p)/sqrt p, b_i = hbar^2/(4 r q m_i)
+    dg=False, dg_r=1.0,      # r = 1: single-subband (strong-confinement) limit; r = 3: classical-limit coefficient
+    dg_wall_ox=(3.0, 0.5),   # (barrier eV, mass m0) of the film/oxide interface: Robin wall for sqrt p
+    dg_wall_surf=(4.0, 1.0), # free film surfaces (vacuum/air)
+    dg_contact_wall=False,   # True: top/bottom contacts act as a vdW-gap wall for sqrt p (default: Lambda = 0)
 )
 
 
@@ -478,11 +483,20 @@ class Device:
         Vte = f"(kq*{self.Te()})"
         _, dp0, _, _ = self._node_stat("p", "@n0"); _, dp1, _, _ = self._node_stat("p", "@n1")
         _, dn0, _, _ = self._node_stat("n", "@n0"); _, dn1, _, _ = self._node_stat("n", "@n1")
-        vdp = f"((Potential@n0-Potential@n1)/{Vte}+{dp0}-{dp1})"
+        self.dg = bool(P.get("dg"))
+        if self.dg:
+            if self.thermal:
+                raise ValueError("the density-gradient model is implemented for thermal=False")
+            ds.node_solution(device=d, region=SEMI, name="Lambda")
+            ds.edge_from_node_model(device=d, region=SEMI, node_model="Lambda")
+            ds.set_node_values(device=d, region=SEMI, name="Lambda", values=[0.0] * nn)
+            vdp = f"((Potential@n0+Lambda@n0-Potential@n1-Lambda@n1)/{Vte}+{dp0}-{dp1})"
+        else:
+            vdp = f"((Potential@n0-Potential@n1)/{Vte}+{dp0}-{dp1})"
         vdn = f"((Potential@n0-Potential@n1)/{Vte}-{dn0}+{dn1})"
         self.Jp_expr = f"(-q*{mup}*EdgeInverseLength*{Vte}*(Holes@n1*B({vdp})-Holes@n0*B(-{vdp})))"
         self.Jn_expr = f"(q*{mun}*EdgeInverseLength*{Vte}*(Electrons@n1*B(-{vdn})-Electrons@n0*B({vdn})))"
-        _em(d, SEMI, "Jp", self.Jp_expr, ["Holes", "Potential"] + tdeps)
+        _em(d, SEMI, "Jp", self.Jp_expr, ["Holes", "Potential"] + tdeps + (["Lambda"] if self.dg else []))
         _em(d, SEMI, "Jn", self.Jn_expr, ["Electrons", "Potential"] + tdeps)
         Np, dpn, _, Tn_ = self._node_stat("p", "")
         Nn, dnn, _, _ = self._node_stat("n", "")
@@ -500,6 +514,8 @@ class Device:
         _nm(d, SEMI, "Rho", "-q*(Holes-Electrons+NetDoping)", ["Holes", "Electrons"])
         ds.equation(device=d, region=SEMI, name="PE", variable_name="Potential", node_model="Rho",
                     edge_model="DField", variable_update="log_damp")
+        if self.dg:
+            self._build_dg()
         # ---- carrier contacts
         self.cexpr = {}
         for c in ("source", "drain"):
@@ -523,16 +539,17 @@ class Device:
             else:
                 vp = f"(A_p*{T}*{T}/(q*Nv300*pow({T}/300,1.5)))"
                 vn = f"(A_n*{T}*{T}/(q*Nc300*pow({T}/300,1.5)))"
+            pb_ = "(phiBp+Lambda)" if self.dg else "phiBp"  # quantum potential raises the effective barrier
             if self.fd:
-                peq = f"(Nv300*pow({T}/300,1.5)*{F12_expr(f'-phiBp/(kq*{T})')})"
+                peq = f"(Nv300*pow({T}/300,1.5)*{F12_expr(f'-{pb_}/(kq*{T})')})"
                 neq = f"(Nc300*pow({T}/300,1.5)*{F12_expr(f'-phiBn/(kq*{T})')})"
             else:
-                peq = f"(Nv300*pow({T}/300,1.5)*exp(-phiBp/(kq*{T})))"
+                peq = f"(Nv300*pow({T}/300,1.5)*exp(-{pb_}/(kq*{T})))"
                 neq = f"(Nc300*pow({T}/300,1.5)*exp(-phiBn/(kq*{T})))"
             Jps = f"(q*{vp}*{tvx}*(1+Gp)*(Holes-{peq}))"           # hole current density leaving semi
             Jns = f"(-q*{vn}*{tvx}*(1+Gn)*(Electrons-{neq}))"      # conventional current leaving semi
             self.cexpr[c] = dict(Jps=Jps, Jns=Jns, peq=peq, neq=neq)
-            cdeps_p = ["Holes"] + (["T"] if self.noniso else [])
+            cdeps_p = ["Holes"] + (["T"] if self.noniso else []) + (["Lambda"] if self.dg else [])
             cdeps_n = ["Electrons"] + (["T"] if self.noniso else [])
             _cnm(d, c, f"{c}_hbc", f"{Jps}*ContactSurfaceArea/NodeVolume", cdeps_p)
             _cnm(d, c, f"{c}_ebc", f"{Jns}*ContactSurfaceArea/NodeVolume", cdeps_n)
@@ -540,12 +557,108 @@ class Device:
                                 edge_current_model="Jp")
             ds.contact_equation(device=d, contact=c, name="ECE", node_model=f"{c}_ebc", edge_model="Jn",
                                 edge_current_model="Jn")
+        if self.dg:
+            self._dg_contacts()
         self._paths()
         self._solve()            # carriers with T held at T0 (no heat equation yet)
+        if self.dg:
+            self.enable_dg()
         if self.thermal:
             self._build_thermal(two_d)
             self._solve()
         self.update_tunnel()
+
+    # ------------------------------------------------------------------ density gradient (holes)
+    HB2_QM0 = hbar * hbar / (q * m0) * 1e4  # V cm^2
+
+    def _dg_wall(self, EB, mb):
+        """Robin coefficient W = 2 b_s kappa_eff = hbar^2 kappa / (2 r q m_b) (V cm) of a barrier (EB eV, mass mb)
+        bounding the film: d sqrt(p)/dn = -(m_s/m_b) kappa sqrt(p) (BenDaniel-Duke matching of the decay)."""
+        kap = math.sqrt(2 * mb * m0 * q * EB) / hbar * 1e-2  # 1/cm
+        return self.HB2_QM0 * kap / (2 * self.P["dg_r"] * mb)
+
+    def _build_dg(self):
+        """Density-gradient equation for the hole quantum potential Lambda (V):
+        -div(2 b grad sqrt p) - Lambda sqrt p = 0, anisotropic b (b_x in-plane, b_y along c), Robin walls at the
+        free surfaces and the oxide interface (static per-node coefficient Wall_s), Lambda entering the hole
+        drift potential (psi + Lambda), the contact barrier (phiBp + Lambda) and the tunnelling barrier."""
+        d, P = self.name, self.P
+        if self.kind == "1d":
+            raise ValueError("the density-gradient model needs a 2D device")
+        r = P["dg_r"]
+        m_c = P.get("mh_tun_c") or P["mh_tun"]; m_par = P.get("mh_tun_par") or P["mh_tun"]
+        ds.set_parameter(device=d, name="dg_scale", value=0.0)
+        ds.set_parameter(device=d, name="dg_bx", value=self.HB2_QM0 / (4 * r * m_par))
+        ds.set_parameter(device=d, name="dg_by", value=self.HB2_QM0 / (4 * r * m_c))
+        x = self.nodev("x"); y = self.nodev("y"); vol = self.nodev("NodeVolume")
+        xs, ys = np.unique(x), np.unique(y)
+        tol = 1e-12
+
+        def dual(a, v):  # half the distance to the neighbouring grid lines (boundary: one side only)
+            k = np.searchsorted(a, v)
+            lo = np.where(k > 0, a[np.maximum(k - 1, 0)], v); hi = np.where(k < len(a) - 1, a[np.minimum(k + 1, len(a) - 1)], v)
+            return 0.5 * (hi - lo)
+        W_ox = self._dg_wall(*P["dg_wall_ox"]); W_s = self._dg_wall(*P["dg_wall_surf"])
+        W_vdw = self._dg_wall(P["Phi_vdW"], 1.0)
+        top = np.abs(y - ys[0]) < tol; bot = np.abs(y - ys[-1]) < tol
+        side = (np.abs(x - xs[0]) < tol) | (np.abs(x - xs[-1]) < tol)
+        Wtop = np.full(len(x), W_s)
+        if self.kind in ("top", "hybrid"):  # under the metal: vdW-gap wall (used only with dg_contact_wall)
+            g = self.geo
+            under = (x <= g["Lc"] + tol) | (x >= g["Lc"] + g["Lch"] - tol)
+            Wtop = np.where(under, W_vdw, W_s)
+        Wbot = np.full(len(x), W_ox if self.gate else 0.0)
+        if self.kind == "bottom":
+            g = self.geo; gap = 0.25e-7
+            under = (x <= g["Lc"] - gap + tol) | (x >= g["Lc"] + g["Lch"] + gap - tol)
+            Wbot = np.where(under, W_vdw, W_ox)
+        wall = (top * Wtop * dual(xs, x) + bot * Wbot * dual(xs, x) + side * W_s * dual(ys, y)) / vol
+        if self.kind in ("edge", "hybrid"):  # the metal covers the end faces: no wall there (Dirichlet below)
+            wall = np.where(side, (top * Wtop * dual(xs, x) + bot * Wbot * dual(xs, x)) / vol, wall)
+        ds.node_solution(device=d, region=SEMI, name="Wall_s")
+        ds.set_node_values(device=d, region=SEMI, name="Wall_s", values=list(wall))
+        _nm(d, SEMI, "DGnode", "-Lambda*pow(Holes,0.5)+dg_scale*Wall_s*pow(Holes,0.5)", ["Lambda", "Holes"])
+        _em(d, SEMI, "DGflux", "2*dg_scale*(dg_bx*unitx*unitx+dg_by*unity*unity)*(pow(Holes@n0,0.5)-pow(Holes@n1,0.5))*EdgeInverseLength",
+            ["Holes"])
+        ds.equation(device=d, region=SEMI, name="DGE", variable_name="Lambda", node_model="DGnode",
+                    edge_model="DGflux", variable_update="default")
+        self.dg_walls = dict(W_ox=W_ox, W_surf=W_s, W_vdw=W_vdw)
+
+    def _dg_contacts(self):
+        """Lambda at the metal contacts: Lambda = 0 (the standard density-gradient condition at a metal), or, with
+        dg_contact_wall, a Robin wall of the vdW gap at top and bottom contacts (sensitivity variant)."""
+        d = self.name
+        conts = ["source", "drain"] + ([] if self.gate else ["substrate"])
+        for c in conts:
+            if self.P.get("dg_contact_wall") and c != "substrate" and self.kind in ("top", "bottom") \
+                    and self.contact_bc.get(c) != "ohmic":
+                _cnm(d, c, f"{c}_dgbc", "-Lambda*pow(Holes,0.5)+dg_scale*Wall_s*pow(Holes,0.5)", ["Lambda", "Holes"])
+                ds.contact_equation(device=d, contact=c, name="DGE", node_model=f"{c}_dgbc", edge_model="DGflux")
+            else:
+                _cnm(d, c, f"{c}_dgbc", "Lambda", ["Lambda"])
+                ds.contact_equation(device=d, contact=c, name="DGE", node_model=f"{c}_dgbc")
+
+    def enable_dg(self, step=0.05, min_step=1e-3):
+        """Ramp the density-gradient coefficients from 0 (classical) to full strength."""
+        d = self.name
+        cur = 0.0
+        while cur < 1.0 - 1e-12:
+            tgt = min(1.0, cur + step)
+            ds.set_parameter(device=d, name="dg_scale", value=tgt)
+            try:
+                self._solve(it=80)
+                cur = tgt
+                step = min(step * 1.6, 0.3)
+            except Exception:
+                ds.set_parameter(device=d, name="dg_scale", value=cur)
+                step /= 2
+                if step < min_step:
+                    raise RuntimeError(f"density-gradient ramp failed at scale {cur:.3g}")
+                try:
+                    self._solve(it=80)
+                except Exception:
+                    pass
+        self.dg_on = True
 
     def _build_thermal(self, two_d):
         d, P = self.name, self.P
@@ -828,6 +941,7 @@ class Device:
                 continue
             vol = self.nodev("NodeVolume"); csa = self.nodev("ContactSurfaceArea")
             ph = self._phi()
+            psi_p = psi + self.nodev("Lambda") if getattr(self, "dg", False) else psi  # effective hole band edge
             p, n = self.nodev("Holes"), self.nodev("Electrons")
             Vt = self.D["Vt"]
             A = {"p": self.D["A_p"], "n": self.D["A_n"]}
@@ -845,8 +959,9 @@ class Device:
                         eFs = ph["phip"] if car == "p" else -ph["phin"]
                         eFm = Vc if car == "p" else -Vc
                         best = None
+                        psi_c = psi_p if car == "p" else psi
                         for cp in cands:  # minimum-action (largest supply-weighted transmission) path
-                            res_ = self._tsu_esaki(cp, car, c, psi, eFs)
+                            res_ = self._tsu_esaki(cp, car, c, psi_c, eFs)
                             sc = sum(tw * np.logaddexp(0, (eFm - eps) / Vt) for _, eps, tw in res_[1])
                             if best is None or sc > best[0]:
                                 best = (sc, res_)
@@ -919,7 +1034,8 @@ class Device:
         ep = np.log(p / Nv) + (np.array([eta_inv(u) - math.log(u) for u in p / Nv]) if self.fd else 0)
         en = np.log(n / Nc) + (np.array([eta_inv(u) - math.log(u) for u in n / Nc]) if self.fd else 0)
         Cv = self.Cv
-        return dict(phip=psi - Cv + Vt * ep, phin=psi - Cv - self.Eg - Vt * en, psi=psi)
+        lam = self.nodev("Lambda") if getattr(self, "dg", False) else 0.0
+        return dict(phip=psi - Cv + lam + Vt * ep, phin=psi - Cv - self.Eg - Vt * en, psi=psi)
 
     # ------------------------------------------------------------------ solving
     def _solve(self, abs_err=1e30, rel_err=1e-9, it=60):

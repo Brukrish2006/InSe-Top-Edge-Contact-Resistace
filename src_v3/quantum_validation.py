@@ -66,7 +66,9 @@ def run_exact():
 VARIANTS = [("baseline", {}), ("V_lead -2 eV, 0.05 nm grid", dict(V_lead=-2.0, ax=0.05, ay=0.05)),
             ("V_lead -0.5 eV", dict(V_lead=-0.5)), ("lead mass 0.5 m0", dict(m_lead=0.5)),
             ("lead mass 2 m0", dict(m_lead=2.0)), ("absorption x5", dict(eta=0.01)), ("buffer 3 nm", dict(buf=3.0)),
-            ("film-mass lead", dict(lead="matched", V_lead=-0.5))]
+            ("film-mass lead", dict(lead="matched", V_lead=-0.5)),
+            ("edge lead on oxide-side half", dict(edge_cover=(0.5, 1.0))), ("edge lead on top half", dict(edge_cover=(0.0, 0.5))),
+            ("edge lead on middle 60%", dict(edge_cover=(0.2, 0.8)))]
 MASSES = ((0.9, 0.17), (0.17, 0.17))
 
 
@@ -78,6 +80,8 @@ def job(a):
         x, y, Ev, meta = qc.load_map(os.path.join(D, "qmaps", f"{kind}_interlayer.csv"))
         Lc = float(meta["x_ch0_nm"]) if kind == "top" else 0.0
         k = dict(ax=0.1, ay=0.1, nE=20, lead="metal", V_lead=-1.0, do_wkb=False); k.update(kw)
+        if kind == "top":
+            k.pop("edge_cover", None)
         r[kind] = qc.contact_current(kind, x, y, Ev, m_par, m_c, Lc=Lc, **k)[0]
     return label, m_par, m_c, r["edge"] / r["top"]
 
@@ -102,5 +106,5 @@ if __name__ == "__main__":
         run_exact()
     elif what == "robust":
         run_robust(int(sys.argv[2]) if len(sys.argv) > 2 else 4)
-    else:  # robust_only <n> <variant label>
-        run_robust(int(sys.argv[2]), only=[sys.argv[3]])
+    else:  # robust_only <n> <variant label>[;<variant label>...]
+        run_robust(int(sys.argv[2]), only=sys.argv[3].split(";"))

@@ -30,7 +30,7 @@ for geom, col, mk, lab in (("edge", BLUE, "o", "Edge"), ("top50", ORANGE, "s", "
     d = on[(on.geom == geom) & (on.tunneling == "off")].sort_values("phiB_set")
     ax[0].semilogy(d.phiB_set, d.R_tot, color=col, marker=mk, ls=":", mfc="white")
 ax[0].set_xlabel(r"Hole barrier $\phi_{Bp}$ (eV)")
-ax[0].set_ylabel(r"$R_{\rm tot}$ at $V_G=-3$ V ($\Omega$cm)")
+ax[0].set_ylabel(r"$R_{\rm tot}$ at $V_G=-3$ V ($\Omega\cdot$cm)")
 h = ax[0].get_legend_handles_labels()[0] + [Line2D([], [], color=INK, ls="-", label="nonlocal tunnelling"),
                                             Line2D([], [], color=INK, ls=":", mfc="white", marker="o", label="no tunnelling")]
 ax[0].legend(handles=h, loc="lower right", frameon=False, fontsize=7, ncol=1, handlelength=1.8, borderaxespad=0.1)
@@ -75,7 +75,7 @@ ax[2].set_xticks(range(len(cases)))
 ax[2].set_xticklabels([lab[c] for c in cases], fontsize=7)
 ax[2].set_xlabel("Pinning factor $S$", labelpad=1)
 ax[2].set_xlim(-0.5, 3.5)
-ax[2].set_ylabel(r"$R_{\rm tot}$ at $V_G=-3$ V ($\Omega$cm)")
+ax[2].set_ylabel(r"$R_{\rm tot}$ at $V_G=-3$ V ($\Omega\cdot$cm)")
 hm = [Line2D([], [], color=INK, marker=mk[x], ls="none", ms=4.5, label=x) for x in metals]
 hm += [Line2D([], [], color=BLUE, marker="o", ls="none", label="edge (filled)"),
        Line2D([], [], color=ORANGE, marker="o", mfc="white", ls="none", label="top (open)")]

@@ -555,6 +555,16 @@ if os.path.exists(qm):
     yy2 = np.linspace(yy.min(), yy.max(), 2001); w_ = (np.interp(yy2, yy, cc) < 0).sum() * (yy2[1] - yy2[0])
     q("classically allowed layer thickness (nm)", w_, 1.3, 0.05)
 
+cfp = os.path.join(D, "confinement_summary.csv")
+if os.path.exists(cfp):
+    head("Sec. 3.5  Boltzmann factor of the subband shift vs median edge suppression (confinement_summary.csv)")
+    cf = pd.read_csv(cfp); cf["f"] = cf.median_edge_QW / cf.boltz
+    hi = cf[cf.case.isin(["interlayer", "phiB0.8"])].f
+    q("factor at 0.52/0.8 eV, min (within 1-6)", hi.min(), 1.0, 0.05); q("factor at 0.52/0.8 eV, max", hi.max(), 6.1, 0.03)
+    lo = cf[cf.case == "unpinned"].f
+    q("factor at 0.25 eV, min", lo.min(), 8.7, 0.05); q("factor at 0.25 eV, max", lo.max(), 45, 0.03)
+    q("shift spread across maps (meV), < 1", 1000 * cf.groupby("m_c")["shift"].agg(lambda v: v.max() - v.min()).max(), 1.0, tol=-1.0)
+
 # ---------------------------------------------------------------- revision batch rev15 (printed for the text)
 for name, idx in (("physics_sens", ["case", "variant"]), ("hybrid", ["case", "variant"])):
     d = rd(name)

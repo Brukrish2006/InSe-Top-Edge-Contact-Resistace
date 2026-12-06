@@ -154,7 +154,7 @@ def cap_ramp(n, a, length, emax):
 
 def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.002, V_lead=-0.5, m_lead=None,
                     d_gap=0.3, phi_gap=2.0, buf=1.0, x_after=40.0, cap_len=25.0, cap_max=0.05, nE=36, do_wkb=True,
-                    lead="matched"):
+                    lead="matched", edge_cover=None):
     """lead="matched": reservoir with the film's own mass tensor (no mass step at the contact);
     lead="metal": isotropic metal-like reservoir (mass m_lead, default 1.0 m0, potential V_lead) for both
     geometries, so the mass steps at the metal/film (edge) and gap/film (top) interfaces are physical."""
@@ -178,13 +178,18 @@ def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.0
         mx = np.full((nb + nx0, ny), m_par); my = np.full((nb + nx0, ny), m_c)
         if lead == "metal":
             mx[:nb, :] = m_lead; my[:nb, :] = m_lead
+        j0, j1 = 0, ny
+        if edge_cover is not None:  # metal touches only part of the end face (fractions of t from the top surface)
+            j0 = int(round(edge_cover[0] * (ny - 1))); j1 = int(round(edge_cover[1] * (ny - 1))) + 1
+            out_ = np.ones(ny, bool); out_[j0:j1] = False
+            V[:nb, out_] = phi_gap; mx[:nb, out_] = 1.0; my[:nb, out_] = 1.0  # vacuum-like gap elsewhere
         etas = np.concatenate([np.zeros((nb, ny)), np.full((nx0, ny), eta)], axis=0)
         etas += cap_ramp(nb + nx0, ax, cap_len, cap_max)[:, None]
         H, idx = build_H(V, mx, my, ax, ay)
-        bnodes = idx[0, :]
-        eps_n, chi, t_l = (lead_modes(V_lead, m_lead, m_lead, ax, ay, ny) if lead == "metal"
-                           else lead_modes(V_lead, m_par, m_c, ax, ay, ny))
-        nvec = np.array([1.0, 0.0]); cnodes = [(0, j) for j in range(ny)]; Tg = 1.0
+        bnodes = idx[0, j0:j1]
+        eps_n, chi, t_l = (lead_modes(V_lead, m_lead, m_lead, ax, ay, j1 - j0) if lead == "metal"
+                           else lead_modes(V_lead, m_par, m_c, ax, ay, j1 - j0))
+        nvec = np.array([1.0, 0.0]); cnodes = [(0, j) for j in range(j0, j1)]; Tg = 1.0
         wkb_grid = (xs, ys, Bq)
     else:
         xs, ys, Bq = regrid(x, y, B, ax, ay, 0.0, Lc + x_after)
