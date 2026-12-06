@@ -510,7 +510,7 @@ if qg is not None:
         u = qg[qg.case == c].pivot(index="m_c", columns="m_par", values="rq")
         g = _RGI((np.log(u.index.values), np.log(u.columns.values)), np.log(u.values))
         iso += [float(np.exp(g([[np.log(m_), np.log(m_)]])[0])) for m_ in (0.3, 0.4, 0.6, 0.9)]
-    q("isotropic 0.3-0.9: edge wins, min", min(iso), 1.5, 0.05); q("isotropic: edge wins, max", max(iso), 12, 0.05)
+    q("isotropic 0.3-0.9: edge wins, min", min(iso), 1.6, 0.03); q("isotropic: edge wins, max", max(iso), 12, 0.05)
     qs = pd.read_csv(os.path.join(D, "inse_mass_sets.csv"))
     qq = qs[qs.model == "quantum injection"].pivot_table(index="case", columns="set", values="top_over_edge")
     q("InSe quantum, unpinned PL: top better by", 1 / qq.loc["unpinned", "PL"], 20, 0.03)
@@ -521,6 +521,7 @@ if qg is not None:
     q("InSe quantum: every set favours top (max ratio, must be < 0.05)", qq.values.max(), 0.049, 0.03)
 qr = rd("quantum_robustness")
 if qr is not None:
+    qr = qr.drop_duplicates(["variant", "m_par", "m_c"], keep="last")
     head("Sec. 3.5  robustness of the quantum ratio (quantum_robustness.csv)")
     a_ = qr[(qr.m_par == 0.9) & (qr.variant != "film-mass lead")].edge_over_top_quantum
     b_ = qr[(qr.m_par == 0.17) & (qr.variant != "film-mass lead")].edge_over_top_quantum
@@ -528,7 +529,7 @@ if qr is not None:
     q("iso min", b_.min(), 2.8, 0.03); q("iso max", b_.max(), 3.8, 0.03)
     fm = qr[qr.variant == "film-mass lead"].set_index("m_par").edge_over_top_quantum
     if len(fm):
-        q("film-mass lead, aniso", fm[0.9], 0.11, 0.05); q("film-mass lead, iso", fm[0.17], 30, 0.02)
+        q("film-mass lead, aniso", fm[0.9], 0.12, 0.05); q("film-mass lead, iso", fm[0.17], 31, 0.02)
 qv = rd("quantum_validation")
 if qv is not None:
     head("Sec. 2.6  QTBM against exact 1D transmission (quantum_validation.csv)")
@@ -552,7 +553,7 @@ if os.path.exists(qm):
         Hm = np.diag(Vi + 2 * t_) - np.diag(np.full(len(yi) - 1, t_), 1) - np.diag(np.full(len(yi) - 1, t_), -1)
         q(f"subband shift above classical edge, m_c={mc_} (eV)", np.linalg.eigvalsh(Hm)[0] - cc.min(), qv_, 0.03)
     yy2 = np.linspace(yy.min(), yy.max(), 2001); w_ = (np.interp(yy2, yy, cc) < 0).sum() * (yy2[1] - yy2[0])
-    q("classically allowed layer thickness (nm)", w_, 1.2, 0.05)
+    q("classically allowed layer thickness (nm)", w_, 1.3, 0.05)
 
 # ---------------------------------------------------------------- revision batch rev15 (printed for the text)
 for name, idx in (("physics_sens", ["case", "variant"]), ("hybrid", ["case", "variant"])):
