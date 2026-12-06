@@ -1,6 +1,8 @@
 """Insert the bibliography into InSe_v3.tex in order of first citation."""
 import re, sys
 B = {
+"reflent": r"C.S.~Lent and D.J.~Kirkner, \textit{The quantum transmitting boundary method}, J.\ Appl.\ Phys.\ \textbf{67}, 6353 (1990), \doi{10.1063/1.345156}.",
+"refancona": r"M.G.~Ancona and H.F.~Tiersten, \textit{Macroscopic physics of the silicon inversion layer}, Phys.\ Rev.\ B \textbf{35}, 7959 (1987), \doi{10.1103/PhysRevB.35.7959}.",
 "refceferino": r"A.~Ceferino, K.W.~Song, S.J.~Magorrian, V.~Z\'olyomi and V.I.~Fal'ko, \textit{Crossover from weakly indirect to direct excitons in atomically thin films of InSe}, Phys.\ Rev.\ B \textbf{101}, 245432 (2020), \doi{10.1103/PhysRevB.101.245432}.",
 "refpasquale23": r"G.~Pasquale \textit{et al.}, \textit{Electrical detection of the flat-band dispersion in van der Waals field-effect structures}, Nat.\ Nanotechnol.\ \textbf{18}, 1416 (2023), \doi{10.1038/s41565-023-01489-x}.",
 "refsuryavanshi": r"S.V.~Suryavanshi, B.~Magyari-K\"ope, P.~Lim, C.~McClellan, K.K.H.~Smithe, C.D.~English and E.~Pop, \textit{Improving electric contacts to two-dimensional semiconductors}, arXiv:2105.10792 (2021).",

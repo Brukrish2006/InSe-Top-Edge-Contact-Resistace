@@ -209,12 +209,12 @@ try:
     ax[0].axhline(1, color=GREY, lw=0.9)
     ax[0].axvspan(0.85, 0.95, color=GREY, alpha=0.2, lw=0)
     ax[0].text(0.9, 40, "calc.", ha="center", fontsize=7, color=INK)
-    ax[0].text(0.5, 1.12, "edge better", fontsize=7, color=INK, va="bottom")
-    ax[0].text(0.5, 0.89, "top better", fontsize=7, color=INK, va="top")
+    ax[0].text(1.0, 1.12, "edge better", fontsize=7, color=INK, va="bottom")
+    ax[0].text(1.0, 0.89, "top better", fontsize=7, color=INK, va="top")
     ax[0].set_xlabel(r"In-plane hole mass $m_{\parallel}$ ($m_0$)")
     ax[0].set_ylabel(r"$R_{\rm tot}^{\rm top}/R_{\rm tot}^{\rm edge}$ (on state)")
     ax[0].legend(frameon=False, fontsize=6.5, loc="lower left", ncol=2, columnspacing=0.6, handlelength=1.6)
-    ax[0].set_ylim(5e-3, 1e2)
+    ax[0].set_ylim(5e-4, 1e2)
     ax[0].set_title("(a) two-band, best straight path", loc="left", fontsize=9)
     for var, mk_, lab_ in variants:
         pts = sorted(xo[var])
@@ -225,7 +225,7 @@ try:
             if c is None and var == "kane_oblique":
                 ax[1].annotate("", xy=(p, 1.33), xytext=(p, 1.15), arrowprops=dict(arrowstyle="->", color=INK, lw=1.0))
     ax[1].axhline(0.9, color=GREY, lw=0.9, ls="--"); ax[1].text(0.12, 0.92, "calculated, 6 layers", fontsize=7, color=GREY)
-    ax[1].text(0.62, 1.3, "no crossover\nup to 1.2 $m_0$", fontsize=7, color=INK, va="center")
+    ax[1].text(0.32, 1.3, "no crossover\nup to 1.2 $m_0$", fontsize=7, color=INK, va="center")
     ax[1].set_xlim(0.1, 1.15); ax[1].set_ylim(0.25, 1.4)
     ax[1].set_xlabel(r"Hole barrier $\phi_{Bp}$ (eV)"); ax[1].set_ylabel(r"Crossover $m_{\parallel}$ ($m_0$)")
     ax[1].legend(frameon=False, fontsize=6.5, loc="lower left")
@@ -301,7 +301,7 @@ try:
             else:
                 ax[k].plot(np.log10(mp_), np.log10(mc_), mk_, color="k", mfc="white", ms=7 if mk_ == "*" else 4.5)
         ax[k].plot(np.log10([0.3, 5.35]), np.log10([0.3, 5.35]), color=GREY, lw=0.8, ls=":")
-        qthr = {"interlayer (measured)": 11.5, "phiB=0.8": 2.85, "direct (measured)": 2.45}.get(case)
+        qthr = {"unpinned": 24, "interlayer (measured)": 4.8, "phiB=0.8": 2.6, "direct (measured)": 2.4}.get(case)
         if qthr:  # constant mass ratio m_par/m_c at the threshold
             xs_ = np.array([0.3, 5.35]); ax[k].plot(np.log10(xs_), np.log10(xs_ / qthr), color=INK, lw=0.9, ls="--")
             ax[k].text(0.03, 0.97, f"{qthr:g}", transform=ax[k].transAxes, fontsize=6, color=INK,

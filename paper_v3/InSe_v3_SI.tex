@@ -5,6 +5,7 @@
 \usepackage{amsmath,amssymb}
 \IfFileExists{mathdesign.sty}{\usepackage[bitstream-charter]{mathdesign}}{\usepackage{lmodern}}
 \usepackage{booktabs}
+\makeatletter\newcommand{\tabinput}[1]{\@@input #1 }\makeatother
 \usepackage{graphicx}
 \usepackage[section]{placeins}
 \usepackage[margin=1in]{geometry}
@@ -28,7 +29,7 @@
 \renewcommand{\theequation}{S\arabic{equation}}
 \sloppy
 
-\title{Supplementary Information for\\ ``Which Contact Geometry for p-Type InSe? Pinning, Barrier Height and Hole-Mass Anisotropy in an Electro-Thermal Device Simulation''}
+\title{Supplementary Information for\\ ``When Do Top Contacts Beat Edge Contacts? Hole-Mass Anisotropy and Quantum Injection in Layered Semiconductors, Applied to p-Type InSe''}
 \author{Harsha Adhikary \\[4pt] \small Department of Physics, Indian Institute of Science (IISc), Bengaluru, India}
 \date{}
 
@@ -211,7 +212,7 @@ Pt, direct & 5200 & $8.84\times10^5$ & 170 & 4150 & $3.72\times10^5$ & 89.6 \\
 \label{sec:mass}
 \texttt{data\_v3/mh\_sweep.csv} varies an isotropic hole mass with parabolic dispersion. With the same mass for both geometries a heavier mass widens the edge advantage: for direct Pt the top/edge ratio is 170 (0.17~$m_0$), 667 (0.5~$m_0$) and 1790 (1.0~$m_0$); with the interlayer 46 and 752 (0.17 and 1.0~$m_0$); unpinned 19 and 98. Changing only the tunnelling mass, with the density-of-states mass kept at 0.17~$m_0$, gives ratios within a factor of 1.6 of those obtained by changing both. Three directly pinned top-contact runs with isotropic masses of 1--2~$m_0$ did not converge.
 
-The anisotropic mass (\texttt{data\_v3/kane\_map.csv}) uses $m_c=0.17~m_0$ and $m_\parallel=0.3$--1.2~$m_0$, with the tunnelling mass along each path from the inverse-mass tensor and the density-of-states mass $(m_\parallel^2m_c)^{1/3}$. Table~\ref{tab:mass} summarises the three model variants. All 180 runs converged.
+The anisotropic mass (\texttt{data\_v3/kane\_map.csv}) uses $m_c=0.17~m_0$ and $m_\parallel=0.3$--1.2~$m_0$, with the tunnelling mass along each straight path $m=m_\parallel c_x^2+m_c c_y^2$ (Sec.~\ref{M-sec:model}) and the density-of-states mass $(m_\parallel^2m_c)^{1/3}$. Table~\ref{tab:mass} summarises the three model variants; normal paths are unaffected by the form of the path mass. All 180 runs converged. An earlier version of the code used the harmonic form $m^{-1}=c_x^2/m_\parallel+c_y^2/m_c$ for oblique paths, which makes oblique paths far too light when $m_\parallel\gg m_c$; the quantum check of Section~\ref{sec:quantum} exposed it, and all best-path results in the paper use the corrected form.
 
 \begin{table}[!htbp]
 \centering
@@ -222,12 +223,7 @@ The anisotropic mass (\texttt{data\_v3/kane\_map.csv}) uses $m_c=0.17~m_0$ and $
  & & \multicolumn{3}{c}{Crossover $m_\parallel$} & \multicolumn{3}{c}{Top/edge at 0.9~$m_0$} \\
 Case & $\phi_{Bp}$ (eV) & P & K & KO & P & K & KO \\
 \midrule
-fixed barrier & 0.20 & -- & -- & -- & 5.5 & 5.1 & 11.5 \\
-Pt, unpinned & 0.25 & -- & -- & -- & 4.7 & 4.2 & 12.5 \\
-Pt, interlayer & 0.52 & 0.77 & 0.67 & -- & 0.62 & 0.41 & 2.1 \\
-fixed barrier & 0.60 & 0.63 & 0.54 & 0.86 & 0.27 & 0.16 & 0.90 \\
-fixed barrier & 1.00 & 0.43 & 0.41 & 0.44 & 0.0078 & 0.0052 & 0.051 \\
-Pt, direct & 1.05 & 0.42 & 0.40 & 0.42 & 0.0053 & 0.0039 & 0.036 \\
+\tabinput{si_tables/tab_mass.tex}
 \bottomrule
 \end{tabular}
 \end{table}
@@ -268,7 +264,7 @@ The anisotropic analysis of Sec.~\ref{M-sec:pin} (\texttt{data\_v3/uq\_obl.csv})
 
 \section{Thickness with the anisotropic hole mass}
 \label{sec:thickdir}
-Table~\ref{tab:thickdir} gives the thickness dependence at the literature alignment with the anisotropic mass ($m_\parallel=0.9~m_0$, $m_c=0.17~m_0$, two-band dispersion), for the most favourable straight paths used in the main text (\texttt{data\_v3/thickness\_obl.csv}) and for normal paths (\texttt{data\_v3/thickness\_kane.csv}). The gate was stepped in 0.02-V increments for the normal paths and 0.1-V increments for the best paths. The best paths lower the edge-contact resistance by 2.5--5$\times$ with the interlayer, because edge contacts can then tunnel partly along the light $c$ axis, and change the top-contact resistance by less than 5\%. They move the crossover with the interlayer from between six and eight layers to between four and six. The 3-layer, directly pinned runs did not converge with either path choice. For three to six layers the top valence band of InSe is inverted (sombrero-shaped) \cite{simag,siceferino}, so the effective-mass treatment used here is not valid there; those rows are given for completeness only.
+Table~\ref{tab:thickdir} gives the thickness dependence at the literature alignment with the anisotropic mass ($m_\parallel=0.9~m_0$, $m_c=0.17~m_0$, two-band dispersion), for the most favourable straight paths used in the main text (\texttt{data\_v3/thickness\_obl.csv}) and for normal paths (\texttt{data\_v3/thickness\_kane.csv}). The gate was stepped in 0.02-V increments for the normal paths and 0.1-V increments for the best paths. The best paths lower the edge-contact resistance by 1.6--1.9$\times$ with the interlayer, because edge contacts can then tunnel partly along the light $c$ axis, and leave the top-contact resistance nearly unchanged. The 3-layer, directly pinned runs did not converge with either path choice. For three to six layers the top valence band of InSe is inverted (sombrero-shaped) \cite{simag,siceferino}, so the effective-mass treatment used here is not valid there; those rows are given for completeness only. All values are semiclassical; Sec.~\ref{M-sec:quantum} shows that quantum confinement suppresses edge injection.
 
 \begin{table}[!htbp]
 \centering
@@ -279,22 +275,14 @@ Table~\ref{tab:thickdir} gives the thickness dependence at the literature alignm
  & & \multicolumn{3}{c}{Most favourable straight path} & \multicolumn{3}{c}{Normal path} \\
 Pinning & Layers & Edge & Top & Top/edge & Edge & Top & Top/edge \\
 \midrule
-Interlayer & 3 & 1060 & 1600 & 1.5 & 5490 & 9850 & 1.8 \\
- & 4 & 216 & 120 & 0.56 & 1130 & 126 & 0.11 \\
- & 6 & 56.5 & 116 & 2.0 & 292 & 116 & 0.40 \\
- & 8 & 33.3 & 746 & 22 & 163 & 746 & 4.6 \\
- & 12 & 21.5 & $1.84\times10^4$ & 855 & 101 & $1.88\times10^4$ & 186 \\
-Direct & 4 & $3.01\times10^6$ & $2.50\times10^5$ & 0.083 & $3.99\times10^7$ & -- & -- \\
- & 6 & $9.21\times10^5$ & $3.38\times10^4$ & 0.037 & $1.28\times10^7$ & $5.13\times10^4$ & 0.0040 \\
- & 8 & $6.74\times10^5$ & $3.09\times10^4$ & 0.046 & $7.90\times10^6$ & $3.08\times10^4$ & 0.0039 \\
- & 12 & $5.03\times10^5$ & $5.94\times10^6$ & 12 & $5.35\times10^6$ & $5.92\times10^6$ & 1.1 \\
+\tabinput{si_tables/tab_thickdir.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Metals and further approximations with the anisotropic hole mass}
 \label{sec:anisometals}
-Table~\ref{tab:anisometals} repeats the metals and pinning cases of Sec.~\ref{M-sec:measured} with the anisotropic model of Sec.~\ref{M-sec:mass} ($m_c=0.17~m_0$, $m_\parallel=0.9~m_0$, two-band dispersion, most favourable straight path; \texttt{data\_v3/aniso\_metals.csv}). The unpinned Ti and Cr contacts (hole barriers of 1.4--1.6~eV) did not converge in either geometry. The fixed-barrier sweep in the same file gives top/edge ratios of 4.2, 11.5, 6.7, 0.90, 0.12 and 0.051 at $\phi_{Bp}=0$, 0.2, 0.4, 0.6, 0.8 and 1.0~eV (Fig.~\ref{M-fig:measured}b, dashed).
+Table~\ref{tab:anisometals} repeats the metals and pinning cases of Sec.~\ref{M-sec:measured} with the anisotropic model of Sec.~\ref{M-sec:mass} ($m_c=0.17~m_0$, $m_\parallel=0.9~m_0$, two-band dispersion, most favourable straight path; \texttt{data\_v3/aniso\_metals.csv}). The unpinned Ti and Cr contacts (hole barriers of 1.4--1.6~eV) did not converge in either geometry. The fixed-barrier sweep in the same file gives top/edge ratios of \input{si_tables/txt_barriersweep}\unskip\ at $\phi_{Bp}=0$, 0.2, 0.4, 0.6, 0.8 and 1.0~eV (Fig.~\ref{M-fig:measured}b, dashed).
 
 \begin{table}[!htbp]
 \centering
@@ -304,24 +292,7 @@ Table~\ref{tab:anisometals} repeats the metals and pinning cases of Sec.~\ref{M-
 \toprule
 Pinning & Metal & $\phi_{Bp}$ (eV) & Edge & Top & Top/edge \\
 \midrule
-Direct ($S=0.05$) & Pt & 1.05 & $9.24\times10^5$ & $3.36\times10^4$ & 0.036 \\
- & Pd & 1.08 & $1.43\times10^6$ & $4.28\times10^4$ & 0.030 \\
- & Au & 1.08 & $1.45\times10^6$ & $4.31\times10^4$ & 0.030 \\
- & Cr & 1.11 & $2.35\times10^6$ & $5.61\times10^4$ & 0.024 \\
- & Ti & 1.12 & $2.68\times10^6$ & $6.04\times10^4$ & 0.023 \\
-Interlayer ($S=0.5$) & Pt & 0.52 & 56.0 & 118 & 2.1 \\
- & Pd & 0.79 & 8610 & 1150 & 0.13 \\
- & Au & 0.80 & $1.04\times10^4$ & 1270 & 0.12 \\
- & Cr & 1.10 & $1.99\times10^6$ & $5.14\times10^4$ & 0.026 \\
- & Ti & 1.18 & $7.30\times10^6$ & $1.09\times10^5$ & 0.015 \\
-Calculated ($S=0.18$) & Pt & 0.52 & 55.3 & 117 & 2.1 \\
- & Pd & 0.62 & 340 & 259 & 0.76 \\
- & Au & 0.62 & 363 & 267 & 0.73 \\
- & Cr & 0.73 & 2800 & 655 & 0.23 \\
- & Ti & 0.76 & 5030 & 867 & 0.17 \\
-Unpinned ($S=1$) & Pt & 0.25 & 0.61 & 7.60 & 12.5 \\
- & Pd & 0.78 & 7900 & 1090 & 0.14 \\
- & Au & 0.80 & $1.15\times10^4$ & 1350 & 0.12 \\
+\tabinput{si_tables/tab_anisometals.tex}
 \bottomrule
 \end{tabular}
 \end{table}
@@ -337,15 +308,12 @@ Table~\ref{tab:seppin} pairs top and edge contacts with different pinning (Pt, a
  & \multicolumn{4}{c}{$S_{\rm top}$ ($\phi_{Bp}$ of the top contact)} \\
 $S_{\rm edge}$ & 0.05 (1.05~eV) & 0.18 (0.52~eV) & 0.5 (0.52~eV) & 1 (0.25~eV) \\
 \midrule
-0.05 & 0.036 & $1.3\times10^{-4}$ & $1.3\times10^{-4}$ & $8\times10^{-6}$ \\
-0.18 & 608 & 2.1 & 2.1 & 0.14 \\
-0.5 & 601 & 2.1 & 2.1 & 0.14 \\
-1 & $5.5\times10^4$ & 193 & 194 & 12.5 \\
+\tabinput{si_tables/tab_seppin.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:physsens} tests two further approximations with the same model (\texttt{data\_v3/physics\_sens.csv}; image force: \texttt{data\_v3/image\_aniso.csv}). Image-force lowering adds $-q/(16\pi\varepsilon_{\rm img}\varepsilon_0 d)$ to the band edge along each tunnelling path, with $d$ the distance from the contact plane (not along the path) and a cut-off at 0.2~nm. In a uniaxial medium with permittivities $\varepsilon_\parallel$ (in-plane) and $\varepsilon_c$, the image potential of a metal plane normal to $c$ (top and bottom contacts) has $\varepsilon_{\rm img}=\varepsilon_\parallel$, and that of a plane normal to the layers (edge contacts) $\varepsilon_{\rm img}=\sqrt{\varepsilon_\parallel\varepsilon_c}$. We used $\varepsilon_\parallel=6.4$ and $\varepsilon_c=6.4$, 3.2 or 12.8; Poisson's equation keeps the isotropic $\varepsilon_r=6.4$. The energies between the lowered and the unlowered barrier top, which the thermionic boundary condition does not cover, are counted with the transmission over the lowered barrier. With the isotropic permittivity, image-force lowering reduces the edge resistance by 2.2--4.3$\times$ and the top resistance by 1.3--2.0$\times$ at 0.52--1.05~eV. At 0.2--0.25~eV it raises both, because the image potential enters only the tunnelling integral and not the drift-diffusion band edge, so carriers that pass over the lowered barrier are deposited next to the contact. With $\varepsilon_c=3.2$ the stronger lowering at edge contacts makes the results non-monotonic between neighbouring cases (for example 4.1 at 1.05~eV against 0.065 at 1.0~eV), a sign that the cut-off-dominated lowering near the contact is beyond what this treatment can resolve. The image-force columns are therefore qualitative. The second variant applies the two-band form only to the $c$-axis component of each path (weight $c_y^2$), so in-plane paths see a parabolic band.
+Table~\ref{tab:physsens} tests two further approximations with the same model (\texttt{data\_v3/physics\_sens.csv}; image force: \texttt{data\_v3/image\_aniso.csv}). Image-force lowering adds $-q/(16\pi\varepsilon_{\rm img}\varepsilon_0 d)$ to the band edge along each tunnelling path, with $d$ the distance from the contact plane (not along the path) and a cut-off at 0.2~nm. In a uniaxial medium with permittivities $\varepsilon_\parallel$ (in-plane) and $\varepsilon_c$, the image potential of a metal plane normal to $c$ (top and bottom contacts) has $\varepsilon_{\rm img}=\varepsilon_\parallel$, and that of a plane normal to the layers (edge contacts) $\varepsilon_{\rm img}=\sqrt{\varepsilon_\parallel\varepsilon_c}$. We used $\varepsilon_\parallel=6.4$ and $\varepsilon_c=6.4$, 3.2 or 12.8; Poisson's equation keeps the isotropic $\varepsilon_r=6.4$. The energies between the lowered and the unlowered barrier top, which the thermionic boundary condition does not cover, are counted with the transmission over the lowered barrier. With the isotropic permittivity, image-force lowering reduces the edge resistance by 3.6--12$\times$ and the top resistance by 1.4--2.0$\times$ at 0.52--1.05~eV. At 0.2--0.25~eV it raises both, because the image potential enters only the tunnelling integral and not the drift-diffusion band edge, so carriers that pass over the lowered barrier are deposited next to the contact. With $\varepsilon_c=3.2$ the stronger lowering at edge contacts makes the results non-monotonic between neighbouring cases (for example 8.5 at 1.05~eV against 0.020 at 1.0~eV), a sign that the cut-off-dominated lowering near the contact is beyond what this treatment can resolve. The image-force columns are therefore qualitative. The second variant applies the two-band form only to the $c$-axis component of each path (weight $c_y^2$), so in-plane paths see a parabolic band.
 
 \begin{table}[!htbp]
 \centering
@@ -356,17 +324,12 @@ Table~\ref{tab:physsens} tests two further approximations with the same model (\
  & & & \multicolumn{3}{c}{Image force, $\varepsilon_c=$} & Two-band \\
 Case & $\phi_{Bp}$ (eV) & Baseline & 6.4 & 3.2 & 12.8 & along $c$ only \\
 \midrule
-fixed barrier & 0.20 & 11.5 & 11.8 & 10.9 & 23 & 11.1 \\
-Pt, unpinned & 0.25 & 12.5 & 13.0 & 2.6 & 26 & 11.6 \\
-Pt, interlayer & 0.52 & 2.1 & 4.0 & 3.9 & 3.4 & 1.3 \\
-fixed barrier & 0.60 & 0.90 & 2.2 & 2.4 & 1.4 & 0.47 \\
-fixed barrier & 1.00 & 0.051 & 0.080 & 0.065 & 0.060 & 0.0068 \\
-Pt, direct & 1.05 & 0.036 & 0.096 & 4.1 & 0.042 & 0.0039 \\
+\tabinput{si_tables/tab_physsens.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 
-An earlier version of the image-force calculation, which measured $d$ along oblique paths (\texttt{data\_v3/image\_force.csv}), gave ratios of 26, 38, 4.8, 2.0, 0.070 and 0.055 for the six cases.
+
 
 \section{Hybrid contacts}
 \label{sec:hybrid}
@@ -381,17 +344,12 @@ A hybrid contact is a top contact of length $L_c$ whose metal also covers the en
  & & \multicolumn{4}{c}{Hybrid, $L_c$ (nm)} & & \\
 Case & $\phi_{Bp}$ (eV) & 2 & 5 & 10 & 20 & Hybrid 50 & Edge / Top 50 \\
 \midrule
-fixed barrier & 0.20 & 0.389 & 0.421 & 0.452 & 0.504 & 0.653 & \textbf{0.344} / 3.97 \\
-Pt, unpinned & 0.25 & 0.707 & 0.783 & 0.833 & 0.885 & 1.03 & \textbf{0.608} / 7.60 \\
-Pt, interlayer & 0.52 & 88.0 & 173 & 215 & 163 & 90.5 & \textbf{56.0} / 118 \\
-fixed barrier & 0.60 & 435 & 1030 & 1020 & 560 & 235 & 251 / \textbf{227} \\
-fixed barrier & 1.00 & $1.11\times10^6$ & $3.42\times10^5$ & $4.98\times10^4$ & $2.57\times10^4$ & $2.13\times10^4$ & $4.04\times10^5$ / $\mathbf{2.05\times10^4}$ \\
-Pt, direct & 1.05 & $2.62\times10^6$ & $5.29\times10^5$ & $7.70\times10^4$ & $3.85\times10^4$ & $3.42\times10^4$ & $9.24\times10^5$ / $\mathbf{3.36\times10^4}$ \\
+\tabinput{si_tables/tab_hybrid.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 
-With the light isotropic mass the same holds: at direct pinning a 2-nm hybrid contact has 3.5$\times$ the edge resistance (18\,100 against 5\,200~\ohmcm), and a 50-nm one behaves like the top contact (8.9 against 8.8$\times10^5$~\ohmcm). With $m_c=0.078~m_0$ the 50-nm hybrid contact at direct pinning falls to 1\,490~\ohmcm, because its top face then tunnels along a lighter $c$ axis.
+With the light isotropic mass the same holds: at direct pinning a 2-nm hybrid contact has 3.5$\times$ the edge resistance (18\,100 against 5\,200~\ohmcm), and a 50-nm one behaves like the top contact (8.9 against 8.8$\times10^5$~\ohmcm). With $m_c=0.078~m_0$ the 50-nm hybrid contact at direct pinning falls to 2\,400~\ohmcm, because its top face then tunnels along a lighter $c$ axis.
 
 \paragraph{Comparison with quantum-transport results.} Table~\ref{tab:deylgat} repeats the comparison under conditions close to Ref.~\cite{sideylgat} (\texttt{data\_v3/deylgat\_cond.csv}: two layers, $N_A=10^{20}$~cm$^{-3}$, isotropic tunnelling and density-of-states mass 0.5~$m_0$, 5-nm top and hybrid contacts, fixed barriers of 0.3 and 0.7~eV), then changes one assumption at a time. Table~\ref{tab:tedge} scans the edge-interface transmission (\texttt{data\_v3/hybrid\_tedge.csv}); the two edge runs at 0.7~eV with $\mathcal{T}_{\rm edge}\le0.003$ did not converge.
 
@@ -403,33 +361,21 @@ With the light isotropic mass the same holds: at direct pinning a 2-nm hybrid co
 \toprule
 Variant & $\phi_{Bp}$ (eV) & Edge & Top & Hybrid & Top/edge \\
 \midrule
-Deylgat-like (2 layers, $10^{20}$, 0.5~$m_0$) & 0.3 & 0.127 & 3.03 & 0.337 & 24 \\
- & 0.7 & 1.85 & 75.4 & 91.3 & 41 \\
-$N_A=10^{16}$~cm$^{-3}$ & 0.3 & 1.03 & 44.8 & 15.4 & 43 \\
- & 0.7 & 229 & $1.64\times10^4$ & $1.87\times10^4$ & 71 \\
-six layers & 0.3 & 0.059 & 4.04 & 0.084 & 68 \\
- & 0.7 & 1.19 & 78.5 & 2.19 & 66 \\
-anisotropic mass (0.17/0.9~$m_0$) & 0.3 & 0.127 & 1.05 & 0.272 & 8.2 \\
- & 0.7 & 1.75 & 10.1 & 16.5 & 5.8 \\
+\tabinput{si_tables/tab_deylgat.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[!htbp]
 \centering
-\caption{Edge and 5-nm hybrid contacts versus edge-interface transmission. Deylgat-like device (top: 3.03 and 75.4~\ohmcm) and InSe, anisotropic mass, Pt (5-nm top: 60.4~\ohmcm\ unpinned, 785~\ohmcm\ interlayer). Hyb/best: hybrid resistance over the lower of edge and top.}
+\caption{Edge and 5-nm hybrid contacts versus edge-interface transmission. Deylgat-like device (top: 3.03 and 75.4~\ohmcm) and InSe, anisotropic mass, Pt (5-nm top: 60.5~\ohmcm\ unpinned, 787~\ohmcm\ interlayer). Hyb/best: hybrid resistance over the lower of edge and top.}
 \label{tab:tedge}\footnotesize\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{lrrrrrrrr}
 \toprule
  & \multicolumn{2}{c}{Deylgat-like, 0.3~eV} & \multicolumn{2}{c}{Deylgat-like, 0.7~eV} & \multicolumn{2}{c}{InSe, unpinned} & \multicolumn{2}{c}{InSe, interlayer} \\
 $\mathcal{T}_{\rm edge}$ & Edge & Hyb/best & Edge & Hyb/best & Edge & Hyb/best & Edge & Hyb/best \\
 \midrule
-0.001 & 95.7 & 1.34 & -- & 1.34 & 446 & 1.74 & $5.56\times10^4$ & 3.75 \\
-0.003 & 31.9 & 1.31 & -- & 1.34 & 149 & 1.27 & $1.86\times10^4$ & 3.63 \\
-0.01 & 9.60 & 1.20 & 182 & 1.33 & 44.8 & \textbf{0.89} & 5570 & 3.25 \\
-0.03 & 3.22 & \textbf{0.96} & 60.6 & 1.66 & 15.0 & 1.13 & 1860 & 2.52 \\
-0.1 & 0.988 & 1.78 & 18.2 & 5.47 & 4.62 & 1.24 & 557 & 2.01 \\
-0.3 & 0.350 & 2.42 & 6.09 & 16.0 & 1.65 & 1.28 & 186 & 2.71 \\
+\tabinput{si_tables/tab_tedge.tex}
 \bottomrule
 \end{tabular}
 \end{table}
@@ -447,21 +393,76 @@ A bottom contact places the metal under the film, on the oxide, with the film ly
  & & \multicolumn{3}{c}{Anisotropic mass} & \multicolumn{3}{c}{Light isotropic mass} \\
 Case & $\phi_{Bp}$ (eV) & Bottom & Top & Edge & Bottom & Top & Edge \\
 \midrule
-fixed barrier & 0.00 & 0.693 & 0.493 & 0.119 & & & \\
-fixed barrier & 0.10 & 6.74 & 1.13 & 0.165 & & & \\
-fixed barrier & 0.20 & 40.8 & 3.97 & 0.344 & 516 & 4.77 & 0.342 \\
-Pt, unpinned & 0.25 & 83.2 & 7.60 & 0.608 & 2210 & 9.52 & 0.504 \\
-Pt, interlayer & 0.52 & 3230 & 118 & 56.0 & $3.54\times10^6$ & 330 & 7.20 \\
-fixed barrier & 0.60 & $1.03\times10^4$ & 227 & 251 & $3.02\times10^7$ & 918 & 17.8 \\
-fixed barrier & 1.00 & $5.39\times10^6$ & $2.05\times10^4$ & $4.04\times10^5$ & -- & $4.18\times10^5$ & 2720 \\
-Pt, direct & 1.05 & $1.18\times10^7$ & $3.36\times10^4$ & $9.24\times10^5$ & -- & $8.84\times10^5$ & 5200 \\
+\tabinput{si_tables/tab_bottom.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Self-heating with the anisotropic hole mass}
 \label{sec:anisoheat}
-\texttt{data\_v3/aniso\_thermal.csv} repeats the self-heating runs with the anisotropic model. At the reference operating point ($\Phi_M=5.0$~eV, $V_G=-2$~V) the edge device carries 2.59 and 4.10~A/cm at 0.5 and 1~V and heats by 54 and 172~K; the top device carries 0.97 and 2.04~A/cm and heats by 8.3 and 34~K. Heat out equals $IV$ within 1.4\% (edge) and 0.5\% (top). At the measured alignment (Pt, $V_G=-3$~V, 1~V) the edge device heats by 14~K with the interlayer or the calculated pinning and by 126~K when unpinned, and the top device by 1.0 and 9.6~K; directly pinned contacts heat by less than 0.1~K.
+\texttt{data\_v3/aniso\_thermal.csv} repeats the self-heating runs with the anisotropic model. At the reference operating point ($\Phi_M=5.0$~eV, $V_G=-2$~V) the edge device carries 2.56 and 4.08~A/cm at 0.5 and 1~V and heats by 53 and 171~K; the top device carries 0.97 and 2.04~A/cm and heats by 8.3 and 34~K. Heat out equals $IV$ within 1.3\% (edge) and 0.5\% (top). At the measured alignment (Pt, $V_G=-3$~V, 1~V) the edge device heats by 5.5~K with the interlayer or the calculated pinning and by 100~K when unpinned, and the top device by 0.9 and 9.4~K; directly pinned contacts heat by less than 0.02~K.
+
+\section{Semiclassical and quantum thresholds, and InSe mass sets}
+\label{sec:thr}
+Table~\ref{tab:thr} lists the mass ratio $m_\parallel/m_c$ at which edge and top contacts are equal, for each $c$-axis mass and barrier, from the drift-diffusion map (\texttt{data\_v3/mass\_phase\_fine.csv}, \texttt{mass\_gw.csv}, \texttt{mass\_heavy.csv}), from WKB injection on the exported band profiles and from the quantum calculation on the same profiles (\texttt{data\_v3/quantum\_grid\_metal\_fine.csv}; \texttt{data\_v3/threshold\_summary.csv}). The ratio is interpolated in $\log m_\parallel$; where no crossing lies on the grid ($m_\parallel=0.3$--5.35~$m_0$) the bound is given. The 1.05-eV case was not computed quantum mechanically. Table~\ref{tab:sets} gives the top/edge ratio for the four published InSe hole-mass sets, interpolated log-linearly on the same grids (\texttt{data\_v3/inse\_mass\_sets.csv}); for the drift-diffusion model it is the ratio of on-state resistances, for the two injection models the ratio of injected currents, edge over top.
+
+\begin{table}[!htbp]
+\centering
+\caption{Threshold mass ratio $m_\parallel/m_c$ above which top contacts are better ($V_G=-3$~V, $V_D=0.05$~V, two-band dispersion, most favourable straight path for WKB).}
+\label{tab:thr}\small
+\begin{tabular}{llrrr}
+\toprule
+Case & $m_c$ ($m_0$) & Drift-diffusion & WKB injection & Quantum injection \\
+\midrule
+\tabinput{si_tables/tab_thr.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Top/edge ratio for the published InSe hole-mass sets ($m_\parallel$, $m_c$ in $m_0$). Values below 1 favour top contacts.}
+\label{tab:sets}\small
+\begin{tabular}{llrrr}
+\toprule
+Case & Mass set & Drift-diffusion & WKB injection & Quantum injection \\
+\midrule
+\tabinput{si_tables/tab_sets.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Quantum injection calculation}
+\label{sec:quantum}
+\texttt{src\_v3/quantum\_check.py} discretizes the effective-mass equation of Sec.~\ref{M-sec:qmodel} with finite differences (bond masses as harmonic means of the site masses, so that $\psi$ and $m^{-1}\partial\psi$ are continuous across mass steps), hard walls on the film surfaces, and the metal lead attached through its exact self-energy $\Sigma=-t\,e^{ika}$ for each transverse lead mode. For the edge contact the lead covers the whole 5-nm end face, followed by a 1-nm buffer of lead material; for the top contact it covers the 50-nm contact, above a 0.3-nm gap of height 2~eV with the free-electron mass. The band-edge maps are interpolated onto a grid of 0.1~nm (in-plane) by 0.05~nm ($c$ axis) and extend 40~nm into the channel; the last 25~nm carry a quadratic absorbing ramp up to 50~meV. A uniform absorption $\eta=2$~meV acts wherever the hole energy exceeds the local band edge, so that holes injected into the film are counted once they reach classically allowed states. For each energy (30 points from 0 to the barrier top plus $6kT$) and each propagating lead mode the absorbed fraction of the incident flux is computed by one sparse solve, and the current is the sum over modes weighted by $e^{-E/kT}$. The WKB counterpart uses the straight-path model of the drift-diffusion code on the same potential, averages the transmission over the contact nodes, and applies it to the same lead modes with $\mathcal T_{\rm vdW}$ for the top contact.
+
+Table~\ref{tab:qval} compares the solver with the exact transmission of one-dimensional rectangular barriers (widths 1--3~nm, heights 0.3--1~eV, energies 0.03--0.2~eV; \texttt{quantum\_validation.py exact}, \texttt{data\_v3/quantum\_validation.csv}). Table~\ref{tab:qrob} tests the device calculation for the interlayer maps (\texttt{quantum\_validation.py robust}, \texttt{data\_v3/quantum\_robustness.csv}; 0.1-nm grid and 20 energies unless stated).
+
+\begin{table}[!htbp]
+\centering
+\caption{Ratio of QTBM to exact transmission for one-dimensional barriers: long absorber (0.05-nm grid, 150-nm ramp) and the absorber of the device calculations (0.1-nm grid, 40~nm, 25-nm ramp, $\eta=2$~meV), with a lead of the film mass and a metal-like lead (1~$m_0$, 1~eV deep).}
+\label{tab:qval}\small
+\begin{tabular}{lrr}
+\toprule
+Absorber & Lead mass ($m_0$) & QTBM/exact \\
+\midrule
+\tabinput{si_tables/tab_qval.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Quantum edge/top ratio of injected current for the interlayer-pinned Pt maps under changes of the lead and numerics.}
+\label{tab:qrob}\small
+\begin{tabular}{lrr}
+\toprule
+Variant & $m_\parallel=0.9$, $m_c=0.17~m_0$ & isotropic 0.17~$m_0$ \\
+\midrule
+\tabinput{si_tables/tab_qrob.tex}
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{thebibliography}{9}
 \bibitem{simott} N.F.~Mott and R.W.~Gurney, \textit{Electronic Processes in Ionic Crystals}, 2nd ed., Oxford (1940).

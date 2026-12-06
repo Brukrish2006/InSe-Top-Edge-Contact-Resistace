@@ -1,0 +1,17 @@
+variant,m_par,m_c,edge_over_top_quantum
+baseline,0.9,0.17,0.00490511
+baseline,0.17,0.17,3.27552
+"V_lead -2 eV, 0.05 nm grid",0.9,0.17,0.00555447
+"V_lead -2 eV, 0.05 nm grid",0.17,0.17,3.79261
+V_lead -0.5 eV,0.9,0.17,0.00620313
+V_lead -0.5 eV,0.17,0.17,3.11976
+lead mass 0.5 m0,0.9,0.17,0.0037995
+lead mass 0.5 m0,0.17,0.17,2.90021
+lead mass 2 m0,0.9,0.17,0.00637501
+lead mass 2 m0,0.17,0.17,3.2736
+absorption x5,0.9,0.17,0.00388593
+absorption x5,0.17,0.17,2.77986
+buffer 3 nm,0.9,0.17,0.00491008
+buffer 3 nm,0.17,0.17,3.28264
+film-mass lead,0.9,0.17,0.114434
+film-mass lead,0.17,0.17,29.8468

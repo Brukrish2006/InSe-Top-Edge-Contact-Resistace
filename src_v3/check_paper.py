@@ -99,33 +99,31 @@ if km is not None:
     head("Sec. 3.3  mass tensor m_c=0.17 (kane_map.csv)")
     r = ratio(km, ["variant", "case", "m_par"])
     ko = r["kane_oblique"]
-    q("edge better, phiB=0.2 at m_par=0.9 (top/edge)", ko["phiB=0.2"][0.9], 11.5, 0.03)
-    q("edge better, unpinned at 0.9", ko["unpinned"][0.9], 12.5, 0.03)
-    q("edge better, interlayer at 0.9", ko["interlayer (measured)"][0.9], 2.1, 0.04)
-    q("ratio phiB=0.6 at 0.9", ko["phiB=0.6"][0.9], 0.9, 0.06)
-    q("top better, phiB=1.0 at 0.9", 1 / ko["phiB=1.0"][0.9], 20, 0.04)
-    q("top better, direct at 0.9", 1 / ko["direct (measured)"][0.9], 27, 0.04)
-    q("edge wins at every m_par for barriers <= 0.52 (min edge advantage)",
-      min(ko[c].min() for c in ("phiB=0.2", "unpinned", "interlayer (measured)")), None)
+    q("edge better, phiB=0.2 at m_par=0.9 (top/edge)", ko["phiB=0.2"][0.9], 8.2, 0.03)
+    q("edge better, unpinned at 0.9", ko["unpinned"][0.9], 7.8, 0.03)
+    q("top better, interlayer at 0.9", 1 / ko["interlayer (measured)"][0.9], 1.4, 0.04)
+    q("top better, phiB=0.6 at 0.9", 1 / ko["phiB=0.6"][0.9], 3.6, 0.04)
+    q("top better, phiB=1.0 at 0.9", 1 / ko["phiB=1.0"][0.9], 125, 0.04)
+    q("top better, direct at 0.9", 1 / ko["direct (measured)"][0.9], 167, 0.04)
+    q("edge wins at every m_par for 0.2-0.25 eV (min ratio, must be > 1)",
+      min(ko[c].min() for c in ("phiB=0.2", "unpinned")), 5.9, tol=-1e9)
     quoted = {"parabolic": {"interlayer (measured)": 0.77, "phiB=0.6": 0.63, "phiB=1.0": 0.43, "direct (measured)": 0.42},
               "kane": {"interlayer (measured)": 0.67, "phiB=0.6": 0.54, "phiB=1.0": 0.41, "direct (measured)": 0.40},
-              "kane_oblique": {"phiB=0.6": 0.86, "phiB=1.0": 0.44, "direct (measured)": 0.42}}
+              "kane_oblique": {"interlayer (measured)": 0.82, "phiB=0.6": 0.63, "phiB=1.0": 0.43, "direct (measured)": 0.42}}
     for var, d in quoted.items():
         for case, qv in d.items():
             s = r[var][case].sort_index()
             q(f"crossover m_par, {var}, {case}", crossing(s.index, s.values), qv, tol=-0.011)
-    s = r["kane_oblique"]["interlayer (measured)"]
-    q("kane_oblique interlayer: no crossover up to 1.2 (ratio at 1.2 > 1)", s[1.2], None)
-    # path geometry: kane vs kane_oblique at heaviest m_par
-    f = (r["kane"] / r["kane_oblique"]).xs(1.2, level="m_par")
-    q("max change of ratio from best path at m_par=1.2 (x)", max(f.max(), 1 / f.min()), 40, 0.08, "Limitations")
+    # path geometry: kane vs kane_oblique over all masses
+    f = (r["kane"] / r["kane_oblique"])
+    q("max change of ratio from best path, all m_par (x)", max(f.max(), 1 / f.min()), 1.9, 0.05, "Sec 3.3 / SI")
     pv = km[km.variant == "kane_oblique"].pivot_table(index=["case", "m_par"], columns="geom", values="R_tot")
     q("depinning gain, top, m_par=0.9 (direct/interlayer)",
-      pv.loc[("direct (measured)", 0.9), "top50"] / pv.loc[("interlayer (measured)", 0.9), "top50"], 290, 0.05)
+      pv.loc[("direct (measured)", 0.9), "top50"] / pv.loc[("interlayer (measured)", 0.9), "top50"], 420, 0.03)
     q("depinning gain, edge, m_par=0.9",
-      pv.loc[("direct (measured)", 0.9), "edge"] / pv.loc[("interlayer (measured)", 0.9), "edge"], 1.7e4, 0.05)
-    q("direct-pinned min R at 0.9 (Ohm cm), > 3e4",
-      pv.loc[("direct (measured)", 0.9)].min(), 3e4, tol=-1e9)
+      pv.loc[("direct (measured)", 0.9), "edge"] / pv.loc[("interlayer (measured)", 0.9), "edge"], 5.1e4, 0.03)
+    q("direct-pinned min R at 0.9 (Ohm cm), > 5e4",
+      pv.loc[("direct (measured)", 0.9)].min(), 5e4, tol=-1e9)
 
 mc = rd("mass_controls")
 if mc is not None:
@@ -146,51 +144,29 @@ if et is not None and km is not None:
         q(f"T_edge threshold {case}", float(np.exp(np.interp(0, y[::-1], x[::-1]))), qv, 0.1)
 
 # ---------------------------------------------------------------- Sec. 3.4: phase diagram
-def phase_section(name, quoted_thr):
-    mp = rd(name)
-    if mp is None:
-        return
-    head(f"Sec. 3.4  geometry phase diagram ({name}.csv)  n={len(mp)} converged runs")
-    r = ratio(mp, ["case", "m_c", "m_par"])
-    for case in r.index.get_level_values(0).unique():
-        thr = []
-        for mc_ in sorted(r[case].index.get_level_values(0).unique()):
-            s = r[case][mc_].sort_index()
-            x = crossing(s.index, s.values)
-            if np.isfinite(x):
-                thr.append(x / mc_)
-            print(f"    {case:22s} m_c={mc_:<6g} crossover m_par={x:.3g}  ratio m_par/m_c={x / mc_:.3g}")
-        if thr and case in quoted_thr:
-            q(f"min threshold ratio, {case}", min(thr), quoted_thr[case][0], 0.08)
-            q(f"max threshold ratio, {case}", max(thr), quoted_thr[case][1], 0.08)
-    if 2.5 in r.index.get_level_values(1):
-        hv = r.xs(2.5, level="m_c")
-        q("m_c=2.5: min edge advantage", hv.min(), 100, 0.15)
-        q("m_c=2.5: max edge advantage", hv.max(), 5000, 0.15)
-    for mc_, vals in ((0.17, (27, 12.5, 2.1)), (0.078, (13, 5.2, 1.0))):
-        if (mc_ in r.index.get_level_values(1)) and (0.9 in r.index.get_level_values(2)):
-            q(f"m_c={mc_}: top better, direct", 1 / r["direct (measured)"][mc_][0.9], vals[0], 0.05)
-            q(f"m_c={mc_}: edge better, unpinned", r["unpinned"][mc_][0.9], vals[1], 0.05)
-            q(f"m_c={mc_}: edge better, interlayer", r["interlayer (measured)"][mc_][0.9], vals[2], 0.06)
-    return r
-
-
-phase_section("mass_phase", {"direct (measured)": (2.1, 2.6), "phiB=0.8": (2.9, 3.3)})
+mp_c = rd("mass_phase")
+if mp_c is not None:
+    head(f"Sec. 3.4  coarse phase diagram (mass_phase.csv), heavy c-axis mass")
+    r = ratio(mp_c, ["case", "m_c", "m_par"])
+    hv = r.xs(2.5, level="m_c")
+    q("coarse grid runs", float(len(mp_c)), 160, tol=-0.5)
+    q("m_c=2.5: min edge advantage", hv.min(), 100, 0.08)
+    q("m_c=2.5: max edge advantage (order 1e4)", hv.max(), 1e4, 0.05)
 
 _mf = rd("mass_phase_fine")
 if _mf is not None:
     head("Sec. 3.4  WKB form ln(Rtop/Redge) = A + B sqrt(m_c) - C sqrt(m_par) fitted to mass_phase_fine")
     rr = np.log(ratio(_mf, ["case", "m_c", "m_par"]))
-    for case, (qr2lo, qr2hi), qthr, qI in (("direct (measured)", (0.90, 0.97), 2.3, 1.5), ("phiB=0.8", (0.90, 0.97), 4.5, 2.1),
-                                             ("interlayer (measured)", (0.90, 0.97), 9.0, 3.0), ("unpinned", (0.90, 0.97), 32, 5.7)):
+    R2s = []
+    for case, qthr, qI in (("direct (measured)", 2.1, 1.4), ("phiB=0.8", 3.4, 1.8),
+                           ("interlayer (measured)", 5.5, 2.3), ("unpinned", 12, 3.4)):
         d = rr[case].reset_index(); d.columns = ["mc", "mp", "y"]
         X = np.c_[np.ones(len(d)), np.sqrt(d.mc), np.sqrt(d.mp)]
         b, *_ = np.linalg.lstsq(X, d.y, rcond=None); pred = X @ b
-        R2 = 1 - ((d.y - pred) ** 2).sum() / ((d.y - d.y.mean()) ** 2).sum()
-        q(f"R2 of WKB fit, {case} (within {qr2lo}-{qr2hi})", R2, (qr2lo + qr2hi) / 2, tol=-0.0375)
+        R2s.append(1 - ((d.y - pred) ** 2).sum() / ((d.y - d.y.mean()) ** 2).sum())
         q(f"(B/C)^2 threshold, {case}", (b[1] / -b[2]) ** 2, qthr, 0.04)
         q(f"I_top/I_edge = B/C, {case}", b[1] / -b[2], qI, 0.04)
-phase_section("mass_phase_fine", {"direct (measured)": (2.1, 2.8), "phiB=0.8": (2.7, 3.0), "interlayer (measured)": (11.3, 11.8)})
+    q("R2 of WKB fits, min", min(R2s), 0.965, 0.002); q("R2 of WKB fits, max", max(R2s), 0.982, 0.002)
 
 # ---------------------------------------------------------------- Sec. 3.6: Monte Carlo with anisotropic mass
 def mc_section(name, quoted):
@@ -220,8 +196,8 @@ def mc_section(name, quoted):
 
 mc_section("uq_kane", dict(failed=4, n=239, shared=20, indep_edge=19, indep_cnl=22, median=13, p5=0.25, p95=2700,
                            bins=(57, 11, 0)))
-mc_section("uq_obl", dict(failed=0, n=240, shared=29, indep_edge=28, indep_cnl=33, median=3.8, p5=0.11, p95=82,
-                          bins=(66, 24, 7)))
+mc_section("uq_obl", dict(failed=1, n=240, shared=25, indep_edge=24, indep_cnl=27, median=8.2, p5=0.14, p95=1700,
+                          bins=(63, 21, 0)))
 
 # ---------------------------------------------------------------- Sec. 3.7: thickness with anisotropic mass
 tk = rd("thickness_kane")
@@ -246,18 +222,15 @@ if to is not None:
     head("thickness with best straight paths (thickness_obl.csv)")
     pv = to.pivot_table(index=["case", "layers"], columns="geom", values="R_tot")
     il = pv.loc["interlayer (measured)"]; di = pv.loc["direct (measured)"]
-    q("interlayer top R, 4 layers", il.loc[4, "top50"], 120, 0.02)
-    q("interlayer top R, 12 layers", il.loc[12, "top50"], 1.8e4, 0.03)
-    q("interlayer edge R, 3 layers", il.loc[3, "edge"], 1060, 0.01)
-    q("interlayer edge R, 12 layers", il.loc[12, "edge"], 21, 0.03)
-    q("interlayer top better at 4 (edge/top)", il.loc[4, "edge"] / il.loc[4, "top50"], 1.8, 0.03)
-    q("interlayer edge better at 3", il.loc[3, "top50"] / il.loc[3, "edge"], 1.5, 0.03)
-    q("interlayer edge better at 6", il.loc[6, "top50"] / il.loc[6, "edge"], 2.0, 0.03)
-    q("interlayer edge better at 8", il.loc[8, "top50"] / il.loc[8, "edge"], 22, 0.03)
-    q("interlayer edge better at 12", il.loc[12, "top50"] / il.loc[12, "edge"], 860, 0.01)
-    q("direct min top advantage 4-8 layers", min(di.loc[n, "edge"] / di.loc[n, "top50"] for n in (4, 6, 8)), 12, 0.03)
-    q("direct max top advantage 4-8 layers", max(di.loc[n, "edge"] / di.loc[n, "top50"] for n in (4, 6, 8)), 27, 0.03)
-    q("direct edge better at 12", di.loc[12, "top50"] / di.loc[12, "edge"], 12, 0.03)
+    q("interlayer top R, 12 layers", il.loc[12, "top50"], 1.9e4, 0.03)
+    q("interlayer edge R, 12 layers", il.loc[12, "edge"], 54, 0.02)
+    q("interlayer edge better at 8", il.loc[8, "top50"] / il.loc[8, "edge"], 8.3, 0.02)
+    q("interlayer edge better at 12", il.loc[12, "top50"] / il.loc[12, "edge"], 350, 0.02)
+    q("direct top better at 8", di.loc[8, "edge"] / di.loc[8, "top50"], 170, 0.03)
+    q("direct edge better at 12", di.loc[12, "top50"] / di.loc[12, "edge"], 1.7, 0.03)
+    tk2 = rd("thickness_kane").pivot_table(index=["case", "layers"], columns="geom", values="R_tot").loc["interlayer (measured)"]
+    f_ = tk2["edge"] / il["edge"]
+    q("best path lowers interlayer edge R, min (x)", f_.min(), 1.6, 0.03); q("max (x)", f_.max(), 1.9, 0.03)
 
 # ---------------------------------------------------------------- self-heating transients and Peltier constant
 hs = rd("heat_step")
@@ -283,39 +256,39 @@ if am is not None:
     raw = pd.read_csv(os.path.join(D, "aniso_metals.csv"))
     q("failed runs", raw["failed"].fillna(0).sum() if "failed" in raw else 0, 4, tol=-0.5)
     b = am[am.study == "barrier"]; rb = ratio(b, ["phiB_set"])
-    for pb, qv in ((0.0, 4.2), (0.2, 11.5), (0.4, 6.7), (0.6, 0.90), (0.8, 0.12), (1.0, 0.051)):
+    for pb, qv in ((0.0, 4.1), (0.2, 8.2), (0.4, 2.8), (0.6, 0.28), (0.8, 0.025), (1.0, 0.008)):
         q(f"barrier sweep ratio at {pb} eV", rb[pb], qv, 0.04)
     mm = am[am.study == "metals"]; pv = mm.pivot_table(index=["case", "metal"], columns="geom", values="R_tot")
     r = pv["top50"] / pv["edge"]
     d = pv.loc["direct (measured)"]
-    q("direct: edge R Ti/Pt", d.loc["Ti", "edge"] / d.loc["Pt", "edge"], 2.9, 0.04)
-    q("direct: top R Ti/Pt", d.loc["Ti", "top50"] / d.loc["Pt", "top50"], 1.8, 0.04)
-    q("direct: min top advantage", 1 / r["direct (measured)"].max(), 27, 0.04)
-    q("direct: max top advantage", 1 / r["direct (measured)"].min(), 44, 0.04)
+    q("direct: edge R Ti/Pt", d.loc["Ti", "edge"] / d.loc["Pt", "edge"], 3.5, 0.03)
+    q("direct: top R Ti/Pt", d.loc["Ti", "top50"] / d.loc["Pt", "top50"], 2.5, 0.03)
+    q("direct: min top advantage", 1 / r["direct (measured)"].max(), 170, 0.03)
+    q("direct: max top advantage", 1 / r["direct (measured)"].min(), 240, 0.03)
     il = r["interlayer (measured)"]
-    q("interlayer Pt edge advantage", il["Pt"], 2.1, 0.04)
-    q("interlayer Pd/Au min top advantage", 1 / max(il["Pd"], il["Au"]), 7.5, 0.04)
-    q("interlayer Pd/Au max top advantage", 1 / min(il["Pd"], il["Au"]), 8.0, 0.05)
-    q("interlayer Cr top advantage", 1 / il["Cr"], 39, 0.03)
-    q("interlayer Ti top advantage", 1 / il["Ti"], 67, 0.03)
+    q("interlayer Pt top advantage", 1 / il["Pt"], 1.4, 0.04)
+    q("interlayer Pd/Au min top advantage", 1 / max(il["Pd"], il["Au"]), 35, 0.03)
+    q("interlayer Pd/Au max top advantage", 1 / min(il["Pd"], il["Au"]), 39, 0.03)
+    q("interlayer Cr top advantage", 1 / il["Cr"], 220, 0.03)
+    q("interlayer Ti top advantage", 1 / il["Ti"], 320, 0.03)
     dft = r["ideal MIGS (DFT)"]
-    q("DFT Pt edge advantage", dft["Pt"], 2.1, 0.04)
-    q("DFT Pd/Au min top advantage", 1 / max(dft["Pd"], dft["Au"]), 1.3, 0.04)
-    q("DFT Pd/Au max top advantage", 1 / min(dft["Pd"], dft["Au"]), 1.4, 0.04)
-    q("DFT Cr top advantage", 1 / dft["Cr"], 4.3, 0.05)
-    q("DFT Ti top advantage", 1 / dft["Ti"], 5.8, 0.05)
-    q("unpinned Pt edge advantage", r["unpinned"]["Pt"], 12.5, 0.03)
+    q("DFT Pt top advantage", 1 / dft["Pt"], 1.4, 0.04)
+    q("DFT Pd/Au min top advantage", 1 / max(dft["Pd"], dft["Au"]), 4.4, 0.03)
+    q("DFT Pd/Au max top advantage", 1 / min(dft["Pd"], dft["Au"]), 4.7, 0.03)
+    q("DFT Cr top advantage", 1 / dft["Cr"], 18, 0.03)
+    q("DFT Ti top advantage", 1 / dft["Ti"], 26, 0.03)
+    q("unpinned Pt edge advantage", r["unpinned"]["Pt"], 7.8, 0.03)
 
 ps_ = rd("physics_sens")
 if ps_ is not None:
     head("Sec. 3.3  two-band only along c (physics_sens.csv, variant kane_c)")
     r = ratio(ps_[ps_.variant == "kane_c"], ["case"])
-    q("kane_c interlayer", r["interlayer (measured)"], 1.3, 0.04)
-    q("kane_c phiB=0.6", r["phiB=0.6"], 0.47, 0.04)
-    q("kane_c min (1.0-1.05 eV)", min(r["phiB=1.0"], r["direct (measured)"]), 0.0039, 0.05)
-    q("kane_c max (1.0-1.05 eV)", max(r["phiB=1.0"], r["direct (measured)"]), 0.0068, 0.05)
-    q("kane_c phiB=0.2", r["phiB=0.2"], 11.1, 0.03)
-    q("kane_c unpinned", r["unpinned"], 11.6, 0.03)
+    q("kane_c interlayer", r["interlayer (measured)"], 0.43, 0.03)
+    q("kane_c phiB=0.6", r["phiB=0.6"], 0.13, 0.04)
+    q("kane_c min (1.0-1.05 eV)", min(r["phiB=1.0"], r["direct (measured)"]), 5e-4, 0.03)
+    q("kane_c max (1.0-1.05 eV)", max(r["phiB=1.0"], r["direct (measured)"]), 9e-4, 0.05)
+    q("kane_c phiB=0.2 (7-8)", r["phiB=0.2"], 7.5, tol=-0.5)
+    q("kane_c unpinned (7-8)", r["unpinned"], 7.5, tol=-0.5)
 
 ath = rd("aniso_thermal")
 if ath is not None:
@@ -323,13 +296,13 @@ if ath is not None:
     a = ath.assign(dT=ath.Tmax - 300).set_index(["case", "geom", "V"])
     q("reference edge I at 1 V (A/cm)", a.loc[("reference", "edge", 1.0), "I"], 4.1, 0.02)
     q("reference top I at 1 V (A/cm)", a.loc[("reference", "top50", 1.0), "I"], 2.0, 0.03)
-    q("reference edge dT at 1 V (K)", a.loc[("reference", "edge", 1.0), "dT"], 172, 0.01)
+    q("reference edge dT at 1 V (K)", a.loc[("reference", "edge", 1.0), "dT"], 171, 0.01)
     q("reference top dT at 1 V (K)", a.loc[("reference", "top50", 1.0), "dT"], 34, 0.02)
-    q("interlayer edge dT (K)", a.loc[("interlayer (measured)", "edge", 1.0), "dT"], 14, 0.05)
-    q("interlayer top dT (K)", a.loc[("interlayer (measured)", "top50", 1.0), "dT"], 1.0, 0.06)
-    q("unpinned edge dT (K)", a.loc[("unpinned", "edge", 1.0), "dT"], 126, 0.01)
-    q("unpinned top dT (K)", a.loc[("unpinned", "top50", 1.0), "dT"], 10, 0.05)
-    q("energy balance edge 1 V (%)", 100 * (a.loc[("reference", "edge", 1.0), "P_out"] / a.loc[("reference", "edge", 1.0), "P_el"] - 1), 1.4, 0.05)
+    q("interlayer edge dT (K)", a.loc[("interlayer (measured)", "edge", 1.0), "dT"], 5.5, 0.02)
+    q("interlayer top dT (K)", a.loc[("interlayer (measured)", "top50", 1.0), "dT"], 0.9, 0.02)
+    q("unpinned edge dT (K)", a.loc[("unpinned", "edge", 1.0), "dT"], 100, 0.01)
+    q("unpinned top dT (K)", a.loc[("unpinned", "top50", 1.0), "dT"], 9.4, 0.01)
+    q("energy balance edge 1 V (%)", 100 * (a.loc[("reference", "edge", 1.0), "P_out"] / a.loc[("reference", "edge", 1.0), "P_el"] - 1), 1.3, 0.05)
 
 hyb = rd("hybrid")
 ima = rd("image_aniso")
@@ -337,11 +310,11 @@ if ima is not None and hyb is not None:
     head("Sec. 3.3  image-force lowering, perpendicular distance, uniaxial permittivity (image_aniso.csv)")
     r = ratio(ima, ["variant", "case"])
     i6 = r["iso_6.4"]; ih = r["eps_c_half"]; idb = r["eps_c_double"]
-    q("iso interlayer", i6["interlayer (measured)"], 4.0, 0.02)
-    q("iso phiB=0.6", i6["phiB=0.6"], 2.2, 0.02)
-    q("iso min 1.0-1.05", min(i6["phiB=1.0"], i6["direct (measured)"]), 0.080, 0.02)
-    q("iso max 1.0-1.05", max(i6["phiB=1.0"], i6["direct (measured)"]), 0.096, 0.02)
-    q("eps_c half, direct: edge wins by", ih["direct (measured)"], 4.1, 0.02)
+    q("iso interlayer", i6["interlayer (measured)"], 1.3, 0.02)
+    q("iso phiB=0.6", i6["phiB=0.6"], 0.83, 0.01)
+    q("iso min 1.0-1.05", min(i6["phiB=1.0"], i6["direct (measured)"]), 0.020, 0.02)
+    q("iso max 1.0-1.05", max(i6["phiB=1.0"], i6["direct (measured)"]), 0.053, 0.02)
+    q("eps_c half, direct: edge wins by", ih["direct (measured)"], 8.5, 0.01)
     base = ratio(hyb[(hyb.variant == "aniso") & (hyb.geom != "hybrid50")], ["case"])
     allr = pd.concat([i6, ih, idb]); bb = pd.concat([base, base, base]).values
     q("cases where image force raises top/edge (of 18)", float((allr.values > bb).sum()), 16, tol=-0.5)
@@ -349,10 +322,10 @@ if ima is not None and hyb is not None:
     pi = ima[ima.variant == "iso_6.4"].pivot_table(index="case", columns="geom", values="R_tot")
     hi = ["interlayer (measured)", "phiB=0.6", "phiB=1.0", "direct (measured)"]
     fe = base_t.loc[hi, "edge"] / pi.loc[hi, "edge"]; ft = base_t.loc[hi, "top50"] / pi.loc[hi, "top50"]
-    q("edge R fall min", fe.min(), 2.2, 0.03); q("edge R fall max", fe.max(), 4.3, 0.03)
-    q("top R fall min", ft.min(), 1.3, 0.04); q("top R fall max", ft.max(), 2.0, 0.03)
-    for case, v in (("phiB=0.2", (11.8, 10.9, 23)), ("unpinned", (13.0, 2.6, 26)), ("phiB=1.0", (0.080, 0.065, 0.060)),
-                    ("direct (measured)", (0.096, 4.1, 0.042)), ("interlayer (measured)", (4.0, 3.9, 3.4)), ("phiB=0.6", (2.2, 2.4, 1.4))):
+    q("edge R fall min", fe.min(), 3.6, 0.01); q("edge R fall max", fe.max(), 12, 0.04)
+    q("top R fall min", ft.min(), 1.4, 0.01); q("top R fall max", ft.max(), 2.0, 0.03)
+    for case, v in (("phiB=0.2", (11.8, 11.5, 22.9)), ("unpinned", (8.7, 2.7, 15.3)), ("phiB=1.0", (0.020, 0.020, 0.0115)),
+                    ("direct (measured)", (0.053, 8.5, 0.0099)), ("interlayer (measured)", (1.3, 0.45, 1.5)), ("phiB=0.6", (0.83, 0.42, 0.55))):
         for col, qv in zip((i6, ih, idb), v):
             q(f"SI table image force {case}", col[case], qv, 0.04)
 
@@ -364,25 +337,21 @@ if bt is not None and hyb is not None:
     pb = allb.pivot_table(index=["variant", "case"], columns="geom", values="R_tot")["bottom50"]
     ref = hyb.pivot_table(index=["variant", "case"], columns="geom", values="R_tot")
     a_ = pb["aniso"] / ref.loc["aniso", "top50"]
-    q("bottom/top min at 0.2-0.25", min(a_["phiB=0.2"], a_["unpinned"]), 10, 0.04)
-    q("bottom/top max at 0.2-0.25", max(a_["phiB=0.2"], a_["unpinned"]), 11, 0.04)
-    q("bottom/top interlayer", a_["interlayer (measured)"], 27, 0.03)
-    q("bottom/top min at 1.0-1.05", min(a_["phiB=1.0"], a_["direct (measured)"]), 260, 0.03)
-    q("bottom/top max at 1.0-1.05", max(a_["phiB=1.0"], a_["direct (measured)"]), 350, 0.03)
-    q("bottom never better than top (min ratio, must be > 1)", a_.min(), 10, tol=-1e9)
+    q("bottom/top min at 0.2-0.25", min(a_["phiB=0.2"], a_["unpinned"]), 12, 0.04)
+    q("bottom/top max at 0.2-0.25", max(a_["phiB=0.2"], a_["unpinned"]), 14, 0.03)
+    q("bottom/top interlayer", a_["interlayer (measured)"], 42, 0.01)
+    q("bottom/top min at 1.0-1.05", min(a_["phiB=1.0"], a_["direct (measured)"]), 500, 0.01)
+    q("bottom/top max at 1.0-1.05", max(a_["phiB=1.0"], a_["direct (measured)"]), 580, 0.01)
+    q("bottom never better than top (min ratio, must be > 1)", a_.min(), 12, tol=-1e9)
     iso_ = (pb["isotropic_baseline"] / ref.loc["isotropic_baseline", "top50"]).dropna()
-    q("isotropic: bottom penalty larger (min ratio, must be > 11)", iso_.min(), 100, tol=-1e9)
+    q("isotropic: bottom penalty (min ratio)", iso_.min(), 108, 0.01)
 
 mgw = rd("mass_gw")
 if mgw is not None:
     head("Sec. 3.4  heavy in-plane masses (mass_gw.csv)")
     r = ratio(mgw, ["case", "m_c", "m_par"])
-    il = r["interlayer (measured)"]
-    q("interlayer m_c 0.17 min ratio", il[0.17].min(), 1.03, 0.01); q("interlayer m_c 0.17 max ratio", il[0.17].max(), 1.09, 0.01)
-    q("interlayer m_c 0.078 min top advantage", 1 / il[0.078].max(), 1.3, 0.03)
-    q("interlayer m_c 0.078 max top advantage", 1 / il[0.078].min(), 1.5, 0.04)
     e = mgw[mgw.geom == "edge"].pivot_table(index=["case", "m_c"], columns="m_par", values="R_tot")
-    q("edge R saturation: max change 3.0->5.35 m0 (%)", 100 * (e[5.35] / e[3.0] - 1).abs().max(), 20, tol=-25)
+    q("edge R keeps rising 3.0->5.35 m0: max factor", (e[5.35] / e[3.0]).max(), 14, 0.03)
 
 _parts = [rd(n) for n in ("mass_phase_fine", "mass_gw", "mass_heavy")]
 if all(p_ is not None for p_ in _parts):
@@ -397,12 +366,13 @@ if all(p_ is not None for p_ in _parts):
             if np.isfinite(x): out.append(x / mc_)
         return out
     t1 = thr("direct (measured)", (0.12, 0.17, 0.25, 0.4, 0.6, 0.9))
-    q("direct threshold min (m_c 0.12-0.9)", min(t1), 2.1, 0.04); q("direct threshold max", max(t1), 2.9, 0.04)
-    t2 = thr("phiB=0.8", (0.12, 0.17, 0.25, 0.4))
-    q("0.8 eV threshold min (m_c<=0.4)", min(t2), 2.7, 0.03); q("0.8 eV threshold max", max(t2), 3.0, 0.03)
-    t3 = thr("interlayer (measured)", (0.078, 0.12)); q("interlayer threshold min", min(t3), 11.3, 0.01); q("interlayer threshold max", max(t3), 11.8, 0.01)
-    q("interlayer: no crossing for m_c>=0.17 (count)", float(len(thr("interlayer (measured)", (0.17, 0.25, 0.4, 0.6, 0.9)))), 0, tol=-0.5)
-    q("unpinned: no crossing at all (count)", float(len(thr("unpinned", (0.078, 0.12, 0.17, 0.25, 0.4, 0.6, 0.9)))), 0, tol=-0.5)
+    q("direct threshold min (m_c 0.12-0.9)", min(t1), 2.1, 0.04); q("direct threshold max", max(t1), 2.8, 0.03)
+    t2 = thr("phiB=0.8", (0.12, 0.17, 0.25, 0.4, 0.6))
+    q("0.8 eV threshold min (m_c<=0.6)", min(t2), 2.5, 0.03); q("0.8 eV threshold max", max(t2), 3.3, 0.03)
+    t3 = thr("interlayer (measured)", (0.078, 0.12, 0.17, 0.25)); q("interlayer threshold min (m_c<=0.25)", min(t3), 4.6, 0.02); q("interlayer threshold max", max(t3), 5.3, 0.02)
+    q("interlayer threshold at m_c=0.4", thr("interlayer (measured)", (0.4,))[0], 7.3, 0.02)
+    t4 = thr("unpinned", (0.078, 0.12)); q("unpinned threshold min", min(t4), 23, 0.03); q("unpinned threshold max", max(t4), 30, 0.03)
+    q("unpinned: no crossing for m_c>=0.17 (count)", float(len(thr("unpinned", (0.17, 0.25, 0.4, 0.6, 0.9)))), 0, tol=-0.5)
     from scipy.interpolate import RegularGridInterpolator as _RGI
     sets = {"PL": (0.73, 0.17), "ARPES": (0.95, 0.17), "calcGWc": (0.9, 0.078), "GW": (5.35, 0.078)}
     vals = {}
@@ -410,10 +380,13 @@ if all(p_ is not None for p_ in _parts):
         u = rr[case].unstack("m_par"); g = _RGI((np.log(u.index.values), np.log(u.columns.values)), np.log(u.values))
         vals[case] = {k: float(np.exp(g([[np.log(mc_), np.log(mp_)]])[0])) for k, (mp_, mc_) in sets.items()}
     dv = vals["direct (measured)"]; uv = vals["unpinned"]; iv = vals["interlayer (measured)"]
-    q("mass sets: direct min top advantage", 1 / max(dv.values()), 13, 0.04); q("mass sets: direct max top advantage", 1 / min(dv.values()), 32, 0.04)
-    q("mass sets: unpinned min edge advantage", min(uv.values()), 4.5, 0.02); q("mass sets: unpinned max edge advantage", max(uv.values()), 13, 0.02)
-    q("mass sets: interlayer PL (edge better)", iv["PL"], 2.9, 0.02); q("mass sets: interlayer ARPES", iv["ARPES"], 2.0, 0.02)
-    q("mass sets: interlayer calc+GWc (equal)", iv["calcGWc"], 1.0, 0.03); q("mass sets: interlayer GW (top better by)", 1 / iv["GW"], 1.5, 0.04)
+    q("mass sets: direct PL top advantage", 1 / dv["PL"], 37, 0.02)
+    q("mass sets: direct, top better for every set (max ratio < 1)", max(dv.values()), 0.027, 0.05)
+    q("mass sets: unpinned min edge advantage (3 sets)", min(uv["PL"], uv["ARPES"], uv["calcGWc"]), 2.1, 0.02)
+    q("mass sets: unpinned max edge advantage", max(uv.values()), 9.2, 0.01)
+    q("mass sets: unpinned GW top advantage", 1 / uv["GW"], 4, 0.02)
+    q("mass sets: interlayer PL (edge better)", iv["PL"], 1.4, 0.03); q("mass sets: interlayer ARPES (top better)", 1 / iv["ARPES"], 1.6, 0.02)
+    q("mass sets: interlayer GW (top better by)", 1 / iv["GW"], 2e3, 0.2)
     q("PL mass ratio", 0.73 / 0.17, 4.3, 0.01); q("GW mass ratio", 5.35 / 0.078, 69, 0.01)
 
 bl = rd("bottom_lowbar")
@@ -421,14 +394,14 @@ if bl is not None:
     head("Sec. 3.4  bottom contacts near zero barrier (bottom_lowbar.csv)")
     x = bl.pivot_table(index="case", columns="geom", values="R_tot")
     q("bottom/top at 0 eV", x.loc["phiB=0.0", "bottom50"] / x.loc["phiB=0.0", "top50"], 1.4, 0.03)
-    q("bottom/top at 0.1 eV", x.loc["phiB=0.1", "bottom50"] / x.loc["phiB=0.1", "top50"], 6, 0.02)
+    q("bottom/top at 0.1 eV", x.loc["phiB=0.1", "bottom50"] / x.loc["phiB=0.1", "top50"], 6.6, 0.01)
 
 dcd = rd("deylgat_cond")
 if dcd is not None:
     head("Sec. 3.4  Deylgat-like conditions (deylgat_cond.csv)")
     pv = dcd.pivot_table(index=["variant", "case"], columns="geom", values="R_tot")
     te_ = pv["top5"] / pv["edge"]
-    q("edge stays best: min top/edge", te_.min(), 6, 0.05); q("edge stays best: max top/edge", te_.max(), 71, 0.02)
+    q("edge stays best: min top/edge", te_.min(), 2.6, 0.02); q("edge stays best: max top/edge", te_.max(), 71, 0.02)
     hb = pv["hybrid5"] / pv[["top5", "edge"]].min(axis=1)
     q("ideal edge: worst hybrid/best (Deylgat-like 0.7 eV)", hb[("deylgat", "phiB=0.7")], 49, 0.02)
 htd = rd("hybrid_tedge")
@@ -446,7 +419,7 @@ if htd is not None and dcd is not None:
     ii["top5"] = [t5[c] for c, _ in ii.index]
     allh = pd.concat([d_, ii])
     ratio_hb = allh["hybrid5"] / allh[["edge", "top5"]].min(axis=1)
-    q("best hybrid gain min (%)", 100 * (1 - ratio_hb.min()), 11, 0.06)
+    q("best hybrid gain (%), at most 4", 100 * (1 - ratio_hb.min()), 4, 0.1)
     q("hybrid gain in Deylgat-like device (%)", 100 * (1 - ratio_hb.loc[("phiB=0.3", 0.03)]), 4, 0.1)
     q("hybrid worse than best, max in scan", ratio_hb.max(), 16, 0.02)
 
@@ -455,12 +428,12 @@ if am2 is not None:
     head("Sec. 3.3 / Discussion  separate pinning and resistances in Ohm um")
     pt = am2[(am2.study == "metals") & (am2.metal == "Pt")]
     e = pt[pt.geom == "edge"].set_index("case").R_tot; t = pt[pt.geom == "top50"].set_index("case").R_tot
-    q("direct edge vs depinned top (top better by)", e["direct (measured)"] / t["ideal MIGS (DFT)"], 8000, 0.03)
-    q("unpinned edge vs direct top (edge better by)", t["direct (measured)"] / e["unpinned"], 5.5e4, 0.02)
-    q("unpinned edge vs interlayer top (edge better by)", t["interlayer (measured)"] / e["unpinned"], 190, 0.03)
-    q("interlayer edge (kOhm um)", e["interlayer (measured)"] * 10, 560, 0.01)
+    q("direct edge vs depinned top (top better by)", e["direct (measured)"] / t["ideal MIGS (DFT)"], 7e4, 0.03)
+    q("unpinned edge vs direct top (edge better by)", t["direct (measured)"] / e["unpinned"], 5e4, 0.03)
+    q("unpinned edge vs interlayer top (edge better by)", t["interlayer (measured)"] / e["unpinned"], 120, 0.01)
+    q("interlayer edge (MOhm um)", e["interlayer (measured)"] * 1e-2, 1.6, 0.02)
     q("interlayer top (MOhm um)", t["interlayer (measured)"] * 1e-2, 1.2, 0.02)
-    q("unpinned edge (kOhm um)", e["unpinned"] * 10, 6.1, 0.01)
+    q("unpinned edge (kOhm um)", e["unpinned"] * 10, 9.8, 0.01)
     q("unpinned top (kOhm um)", t["unpinned"] * 10, 76, 0.01)
     dphi = am2[(am2.study == "metals") & (am2.case == "direct (measured)") & (am2.geom == "edge")].phiBp
     q("direct pinning barrier min (eV)", dphi.min(), 1.05, 0.005); q("direct pinning barrier max (eV)", dphi.max(), 1.12, 0.005)
@@ -471,22 +444,115 @@ if ho is not None and hyb is not None:
     a = hyb[hyb.variant == "aniso"].pivot_table(index="case", columns="geom", values="R_tot")
     o = ho[ho.variant == "aniso"].pivot_table(index="case", columns="Lc_set", values="R_tot")
     hi = ["phiB=0.6", "phiB=1.0", "direct (measured)"]; lo = ["phiB=0.2", "unpinned", "interlayer (measured)"]
-    q("hybrid50/top min (0.6-1.05)", (a.loc[hi, "hybrid50"] / a.loc[hi, "top50"]).min(), 1.02, 0.01)
-    q("hybrid50/top max (0.6-1.05)", (a.loc[hi, "hybrid50"] / a.loc[hi, "top50"]).max(), 1.04, 0.01)
-    q("hybrid50/edge min (0.2-0.52)", (a.loc[lo, "hybrid50"] / a.loc[lo, "edge"]).min(), 1.6, 0.03)
-    q("hybrid50/edge max (0.2-0.52)", (a.loc[lo, "hybrid50"] / a.loc[lo, "edge"]).max(), 1.9, 0.03)
-    q("hybrid2/edge min (0.2-0.25)", (o.loc[["phiB=0.2", "unpinned"], 2] / a.loc[["phiB=0.2", "unpinned"], "edge"]).min(), 1.13, 0.01)
-    q("hybrid2/edge max (0.2-0.25)", (o.loc[["phiB=0.2", "unpinned"], 2] / a.loc[["phiB=0.2", "unpinned"], "edge"]).max(), 1.16, 0.01)
+    q("hybrid50/top min (0.6-1.05)", (a.loc[hi, "hybrid50"] / a.loc[hi, "top50"]).min(), 1.03, 0.01)
+    q("hybrid50/top max (0.6-1.05)", (a.loc[hi, "hybrid50"] / a.loc[hi, "top50"]).max(), 1.11, 0.01)
+    q("hybrid50/edge min (0.2-0.25)", (a.loc[lo[:2], "hybrid50"] / a.loc[lo[:2], "edge"]).min(), 1.5, 0.02)
+    q("hybrid50/edge max (0.2-0.25)", (a.loc[lo[:2], "hybrid50"] / a.loc[lo[:2], "edge"]).max(), 1.7, 0.03)
+    q("hybrid50 best at interlayer, gain over top (%)", 100 * (1 - a.loc["interlayer (measured)", "hybrid50"] / a.loc["interlayer (measured)", "top50"]), 3, 0.1)
+    q("hybrid2/edge min (0.2-0.25)", (o.loc[["phiB=0.2", "unpinned"], 2] / a.loc[["phiB=0.2", "unpinned"], "edge"]).min(), 1.19, 0.01)
+    q("hybrid2/edge max (0.2-0.25)", (o.loc[["phiB=0.2", "unpinned"], 2] / a.loc[["phiB=0.2", "unpinned"], "edge"]).max(), 1.27, 0.01)
     hh = ["phiB=1.0", "direct (measured)"]
-    q("hybrid2/edge min (1.0-1.05)", (o.loc[hh, 2] / a.loc[hh, "edge"]).min(), 2.7, 0.03)
-    q("hybrid2/edge max (1.0-1.05)", (o.loc[hh, 2] / a.loc[hh, "edge"]).max(), 2.8, 0.03)
-    q("hybrid2/top min (1.0-1.05)", (o.loc[hh, 2] / a.loc[hh, "top50"]).min(), 54, 0.02)
-    q("hybrid2/top max (1.0-1.05)", (o.loc[hh, 2] / a.loc[hh, "top50"]).max(), 78, 0.02)
+    q("hybrid2/edge min (1.0-1.05)", (o.loc[hh, 2] / a.loc[hh, "edge"]).min(), 4.0, 0.01)
+    q("hybrid2/edge max (1.0-1.05)", (o.loc[hh, 2] / a.loc[hh, "edge"]).max(), 4.3, 0.01)
+    q("hybrid2/top min (1.0-1.05)", (o.loc[hh, 2] / a.loc[hh, "top50"]).min(), 500, 0.01)
+    q("hybrid2/top max (1.0-1.05)", (o.loc[hh, 2] / a.loc[hh, "top50"]).max(), 710, 0.01)
     best = pd.concat([a["edge"], a["top50"]], axis=1).min(axis=1)
     allh = pd.concat([o, a["hybrid50"].rename(50)], axis=1)
     worst = (allh.div(best, axis=0)).max(axis=0)
     q("best overlap: worst-case hybrid/best-geometry (must be > 1.5)", worst.min(), 1.5, tol=-1e9)
-    q("any hybrid better than best geometry? (min ratio, must be > 1)", allh.div(best, axis=0).min().min(), 1.0, tol=-1e9)
+    q("best hybrid/best pure geometry (gain at most 3%)", allh.div(best, axis=0).min().min(), 0.97, 0.005)
+
+# ---------------------------------------------------------------- GaSe (Sec. 3.4)
+ga = rd("gase_phase")
+if ga is not None:
+    head("Sec. 3.4  GaSe phase map (gase_phase.csv)")
+    q("GaSe converged runs", float(len(ga)), 84, tol=-0.5)
+    rg = ratio(ga, ["case", "m_c", "m_par"])
+    for case, lo, hi in (("phiB=1.05", 2.1, 2.6), ("phiB=0.8", 2.7, 3.5)):
+        t_ = [crossing(rg[case][mc_].sort_index().index, rg[case][mc_].sort_index().values) / mc_ for mc_ in (0.12, 0.25, 0.6)]
+        q(f"GaSe threshold min {case}", min(t_), lo, 0.03); q(f"GaSe threshold max {case}", max(t_), hi, 0.03)
+
+# ---------------------------------------------------------------- Sec. 3.5: quantum injection
+qg = rd("quantum_grid_metal_fine")
+if qg is not None:
+    head("Sec. 3.5  quantum vs WKB injection on the drift-diffusion maps (quantum_grid_metal_fine.csv)")
+    q("quantum grid points", float(len(qg)), 168, tol=-0.5)
+    qg = qg.assign(rq=qg.J_edge_q / qg.J_top_q, rw=qg.J_edge_w / qg.J_top_w, e=qg.J_edge_q / qg.J_edge_w, t=qg.J_top_q / qg.J_top_w)
+    med_t = qg.groupby("case").t.median(); med_e = qg.groupby("case").e.median()
+    q("top Q/W median min", med_t.min(), 0.11, 0.05); q("top Q/W median max", med_t.max(), 0.93, 0.02)
+    tt = qg[qg.m_c >= 0.25].t
+    q("top Q/W min for m_c>=0.25", tt.min(), 0.1, 0.15); q("top Q/W max for m_c>=0.25", tt.max(), 4, 0.05)
+    q("edge Q/W max", qg.e.max(), 0.16, 0.04); q("edge Q/W min", qg.e.min(), 4e-6, 0.05)
+    q("edge Q/W median min", med_e.min(), 6e-4, 0.06); q("edge Q/W median max", med_e.max(), 5e-3, 0.06)
+    def qthr(case, col, mcs):
+        out = []
+        for mc_ in mcs:
+            t_ = qg[(qg.case == case) & (qg.m_c == mc_)].sort_values("m_par")
+            out.append(crossing(t_.m_par.values, (1 / t_[col]).values) / mc_)  # top/edge resistance-like = J_top/J_edge
+        return out
+    for case, mcs, lo, hi in (("unpinned", (0.25, 0.4, 0.6, 0.9), 1.4, 2.5), ("interlayer", (0.25, 0.4, 0.6, 0.9), 1.4, 1.9),
+                              ("phiB0.8", (0.4, 0.6, 0.9), 1.1, 1.3)):
+        t_ = qthr(case, "rq", mcs)
+        q(f"quantum threshold min {case}", min(t_), lo, 0.04); q(f"quantum threshold max {case}", max(t_), hi, 0.04)
+    # WKB-on-maps vs drift-diffusion thresholds agree within 20 %
+    _ext = pd.concat([rd(n) for n in ("mass_phase_fine", "mass_gw", "mass_heavy")], ignore_index=True)
+    rext = ratio(_ext, ["case", "m_c", "m_par"])
+    dev = []
+    for qc_, dc_, mcs in (("interlayer", "interlayer (measured)", (0.078, 0.12, 0.17, 0.25)), ("phiB0.8", "phiB=0.8", (0.12, 0.17, 0.25)),
+                          ("unpinned", "unpinned", (0.078, 0.12))):
+        w_ = qthr(qc_, "rw", mcs)
+        d_ = [crossing(rext[dc_][mc_].sort_index().index, rext[dc_][mc_].sort_index().values) / mc_ for mc_ in mcs]
+        dev += [abs(a_ / b_ - 1) for a_, b_ in zip(w_, d_)]
+    q("max deviation WKB-on-maps vs drift-diffusion threshold (must be < 0.2)", max(dev), 0.16, tol=-0.04)
+    from scipy.interpolate import RegularGridInterpolator as _RGI
+    iso = []
+    for c in qg.case.unique():
+        u = qg[qg.case == c].pivot(index="m_c", columns="m_par", values="rq")
+        g = _RGI((np.log(u.index.values), np.log(u.columns.values)), np.log(u.values))
+        iso += [float(np.exp(g([[np.log(m_), np.log(m_)]])[0])) for m_ in (0.3, 0.4, 0.6, 0.9)]
+    q("isotropic 0.3-0.9: edge wins, min", min(iso), 1.5, 0.05); q("isotropic: edge wins, max", max(iso), 12, 0.05)
+    qs = pd.read_csv(os.path.join(D, "inse_mass_sets.csv"))
+    qq = qs[qs.model == "quantum injection"].pivot_table(index="case", columns="set", values="top_over_edge")
+    q("InSe quantum, unpinned PL: top better by", 1 / qq.loc["unpinned", "PL"], 20, 0.03)
+    q("InSe quantum, unpinned GW: top better by", 1 / qq.loc["unpinned", "GW"], 1.1e3, 0.05)
+    q("InSe quantum, interlayer min top advantage", 1 / qq.loc["interlayer (measured)"].max(), 100, 0.03)
+    q("InSe quantum, interlayer max top advantage", 1 / qq.loc["interlayer (measured)"].min(), 3.6e5, 0.05)
+    q("InSe quantum, 0.8 eV min top advantage", 1 / qq.loc["phiB=0.8"].max(), 930, 0.05)
+    q("InSe quantum: every set favours top (max ratio, must be < 0.05)", qq.values.max(), 0.049, 0.03)
+qr = rd("quantum_robustness")
+if qr is not None:
+    head("Sec. 3.5  robustness of the quantum ratio (quantum_robustness.csv)")
+    a_ = qr[(qr.m_par == 0.9) & (qr.variant != "film-mass lead")].edge_over_top_quantum
+    b_ = qr[(qr.m_par == 0.17) & (qr.variant != "film-mass lead")].edge_over_top_quantum
+    q("aniso min", a_.min(), 0.0038, 0.05); q("aniso max", a_.max(), 0.0064, 0.05)
+    q("iso min", b_.min(), 2.8, 0.03); q("iso max", b_.max(), 3.8, 0.03)
+    fm = qr[qr.variant == "film-mass lead"].set_index("m_par").edge_over_top_quantum
+    if len(fm):
+        q("film-mass lead, aniso", fm[0.9], 0.11, 0.05); q("film-mass lead, iso", fm[0.17], 30, 0.02)
+qv = rd("quantum_validation")
+if qv is not None:
+    head("Sec. 2.6  QTBM against exact 1D transmission (quantum_validation.csv)")
+    g = qv.groupby(["absorber", "m_lead"]).ratio
+    dev = (g.max() - 1).combine((1 - g.min()), max)
+    q("long absorber, equal masses: max |dev| (%)", 100 * dev[("long absorber", 0.17)], 0.3, 0.1)
+    q("long absorber, mass step: max |dev| (%)", 100 * dev[("long absorber", 1.0)], 9, 0.1)
+    q("device absorber: max |dev| (%)", 100 * max(dev[("device absorber", 0.17)], dev[("device absorber", 1.0)]), 20, 0.03)
+    q("device absorber: min |dev| bound (%)", 100 * min(dev[("device absorber", 0.17)], dev[("device absorber", 1.0)]), 13, 0.03)
+qm = os.path.join(D, "qmaps", "edge_interlayer.csv")
+if os.path.exists(qm):
+    head("Sec. 3.5  confinement shift of the lowest subband (qmaps/edge_interlayer.csv, x = 20 nm)")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import quantum_check as _qc
+    x_, y_, Ev_, _m = _qc.load_map(qm)
+    col = -Ev_[np.argmin(abs(x_ - 20.0)), :]; ok_ = np.isfinite(col)
+    yy, cc = y_[ok_], col[ok_]
+    for mc_, qv_ in ((0.17, 0.22), (0.078, 0.33), (0.9, 0.14)):
+        yi = np.linspace(yy.min(), yy.max(), 400); Vi = np.interp(yi, yy, cc); h_ = yi[1] - yi[0]
+        t_ = _qc.HB2_2M0 / (mc_ * h_ * h_)
+        Hm = np.diag(Vi + 2 * t_) - np.diag(np.full(len(yi) - 1, t_), 1) - np.diag(np.full(len(yi) - 1, t_), -1)
+        q(f"subband shift above classical edge, m_c={mc_} (eV)", np.linalg.eigvalsh(Hm)[0] - cc.min(), qv_, 0.03)
+    yy2 = np.linspace(yy.min(), yy.max(), 2001); w_ = (np.interp(yy2, yy, cc) < 0).sum() * (yy2[1] - yy2[0])
+    q("classically allowed layer thickness (nm)", w_, 1.2, 0.05)
 
 # ---------------------------------------------------------------- revision batch rev15 (printed for the text)
 for name, idx in (("physics_sens", ["case", "variant"]), ("hybrid", ["case", "variant"])):
