@@ -51,6 +51,7 @@ def run_dev(spec):
                     dv.set_gate(st["VG"])
             if getattr(dv, "dg", False) and not getattr(dv, "dg_on", False):
                 dv.enable_dg()  # density gradient switched on at the gate operating point
+                tag = dict(tag, dg_route=dv.dg_route)
             if "V" in st:
                 dv.set_bias(st["V"])
             if "heat_step" in st:
@@ -938,7 +939,22 @@ def tasks_dg_sets():
     return T
 
 
-STUDIES = {"dg_sets": tasks_dg_sets, "uq_gated": tasks_uq_gated, "gase_phase": tasks_gase_phase, "qmaps": tasks_qmaps, "hybrid_tedge": tasks_hybrid_tedge, "deylgat_cond": tasks_deylgat_cond, "bottom_lowbar": tasks_bottom_lowbar, "mass_heavy": tasks_mass_heavy, "bottom_retry": tasks_bottom_retry, "bottom": tasks_bottom, "mass_gw": tasks_mass_gw, "image_aniso": tasks_image_aniso, "image_force": tasks_image_force, "hybrid_overlap": tasks_hybrid_overlap, "thermal_lit": tasks_thermal_lit, "mesh_convergence": tasks_mesh_convergence,
+def tasks_dg_retry():
+    """Rerun of the dg_sets runs that did not converge, with the fallback route of Device.enable_dg and the
+    relaxed final tunnelling update. DG_RETRY lists variant:kind:key:set (default: the four failures of the
+    first dg_sets batch, all with m_c = 0.078 m0)."""
+    want = os.environ.get("DG_RETRY", "dg:edge:unpinned:calcGWc,dg:top:unpinned:GW,dg:top:unpinned:calcGWc,dg:edge:direct:GW")
+    want = {tuple(w.split(":")) for w in want.split(",") if w}
+    keymap = {case: key for case, key, _, _ in _set_cases()}
+    T = []
+    for sp in tasks_dg_sets():
+        tg = sp["tag"]
+        if (tg["variant"], sp["kind"], keymap[tg["case"]], tg["set"]) in want:
+            T.append(dict(sp, out="dg_retry"))
+    return T
+
+
+STUDIES = {"dg_retry": tasks_dg_retry, "dg_sets": tasks_dg_sets, "uq_gated": tasks_uq_gated, "gase_phase": tasks_gase_phase, "qmaps": tasks_qmaps, "hybrid_tedge": tasks_hybrid_tedge, "deylgat_cond": tasks_deylgat_cond, "bottom_lowbar": tasks_bottom_lowbar, "mass_heavy": tasks_mass_heavy, "bottom_retry": tasks_bottom_retry, "bottom": tasks_bottom, "mass_gw": tasks_mass_gw, "image_aniso": tasks_image_aniso, "image_force": tasks_image_force, "hybrid_overlap": tasks_hybrid_overlap, "thermal_lit": tasks_thermal_lit, "mesh_convergence": tasks_mesh_convergence,
            "thickness_lit": tasks_thickness_lit, "inse_electron": tasks_inse_electron,
            "chen2019": tasks_chen2019, "chen2019_300K": tasks_chen2019_300K,
            "chen2019_mu": tasks_chen2019_mu,

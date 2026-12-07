@@ -2,7 +2,8 @@
 self-consistent with each set's own masses, from classical and from density-gradient drift-diffusion
 (written by run_revision.py dg_sets as data_v3/qmaps/{classical,dg}_{edge,top}_{case}_{set}.csv).
 
-Usage (from src_v3):  python quantum_sets.py <n_workers>     ->  data_v3/quantum_sets.csv
+Usage (from src_v3):  python quantum_sets.py <n_workers> [variant:case:set,...]  ->  data_v3/quantum_sets.csv
+(with a list, only those entries are computed and appended, e.g. after rerunning maps that were missing)
 """
 import os
 import sys
@@ -37,8 +38,12 @@ if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 4
     jobs = [(v, c, k) for v in VARIANTS for c in CASES for k in SETS]
     out = os.path.join(D, "quantum_sets.csv")
-    with open(out, "w") as fh:
-        fh.write("variant,case,set,m_par,m_c,J_edge_q,J_top_q,J_edge_w,J_top_w\n")
+    if len(sys.argv) > 2:  # only the listed variant:case:set entries, appended to the existing file
+        want = {tuple(w.split(":")) for w in sys.argv[2].split(",")}
+        jobs = [j for j in jobs if j in want]
+    else:
+        with open(out, "w") as fh:
+            fh.write("variant,case,set,m_par,m_c,J_edge_q,J_top_q,J_edge_w,J_top_w\n")
     print(f"{len(jobs)} jobs on {n} workers -> {out}", flush=True)
     with Pool(n) as p:
         for i, line in enumerate(p.imap_unordered(job, jobs), 1):

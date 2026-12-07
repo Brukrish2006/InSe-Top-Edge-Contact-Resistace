@@ -493,6 +493,7 @@ class Device:
             ds.node_solution(device=d, region=SEMI, name="Lambda")
             ds.edge_from_node_model(device=d, region=SEMI, node_model="Lambda")
             ds.set_node_values(device=d, region=SEMI, name="Lambda", values=[0.0] * nn)
+            ds.set_parameter(device=d, name="dg_delta", value=float(P.get("dg_clip_delta", 2e-3)))
             vdp = f"((Potential@n0+{self._lam_expr('@n0')}-Potential@n1-{self._lam_expr('@n1')})/{Vte}+{dp0}-{dp1})"
         else:
             vdp = f"((Potential@n0-Potential@n1)/{Vte}+{dp0}-{dp1})"
@@ -580,8 +581,7 @@ class Device:
         L = f"Lambda{sfx}"
         if not self.P.get("dg_clip", True):
             return L
-        d = float(self.P.get("dg_clip_delta", 2e-3))
-        return f"(0.5*({L}+pow({L}*{L}+{d * d!r},0.5)-{d!r}))"
+        return f"(0.5*({L}+pow({L}*{L}+dg_delta*dg_delta,0.5)-dg_delta))"  # dg_delta: device parameter (V)
 
     def lam_eff(self):
         """Effective quantum potential (V) at the nodes (numpy), as it enters transport and tunnelling."""
@@ -590,7 +590,7 @@ class Device:
         L = self.nodev("Lambda")
         if not self.P.get("dg_clip", True):
             return L
-        d = float(self.P.get("dg_clip_delta", 2e-3))
+        d = float(ds.get_parameter(device=self.name, name="dg_delta"))
         return 0.5 * (L + np.sqrt(L * L + d * d) - d)
 
     # ------------------------------------------------------------------ solution snapshots (failed steps)
@@ -685,10 +685,8 @@ class Device:
                 _cnm(d, c, f"{c}_dgbc", "Lambda", ["Lambda"])
                 ds.contact_equation(device=d, contact=c, name="DGE", node_model=f"{c}_dgbc")
 
-    def enable_dg(self, step=0.02, min_step=1e-4):
-        """Ramp the density-gradient coefficients from 0 (classical) to full strength at the present bias,
-        updating the nonlocal tunnelling after each step (it sees the effective band edge psi + Lambda_eff).
-        A failed step restores the last converged solution and retries with half the step."""
+    def _dg_ramp(self, step, min_step):
+        """Ramp dg_scale from its present value to 1; a failed step restores the last converged solution."""
         d = self.name
         cur = float(getattr(self, "dg_cur", 0.0))
         good = self._snapshot()
@@ -708,8 +706,69 @@ class Device:
                 step /= 2
                 if step < min_step:
                     raise RuntimeError(f"density-gradient ramp failed at scale {cur:.4g}: {str(e)[:160]}")
-        self.update_tunnel()
+
+    def _sharpen_clip(self, d_final, factor=0.7):
+        """Continuation in the clip width: dg_delta from its present value down to d_final."""
+        d = self.name
+        cur = float(ds.get_parameter(device=d, name="dg_delta"))
+        good = self._snapshot()
+        while cur > d_final * (1 + 1e-9):
+            tgt = max(d_final, cur * factor)
+            ds.set_parameter(device=d, name="dg_delta", value=tgt)
+            try:
+                self._solve(it=100)
+                self.update_tunnel(iters=3, tol=1e-2)
+                cur = tgt
+                good = self._snapshot()
+                factor = max(factor * 0.8, 0.3)
+            except Exception as e:
+                ds.set_parameter(device=d, name="dg_delta", value=cur)
+                self._restore(good)
+                factor = factor ** 0.5
+                if factor > 0.995:
+                    raise RuntimeError(f"clip-width continuation failed at {cur:.4g} V: {str(e)[:160]}")
+
+    def enable_dg(self, step=0.02, min_step=1e-4):
+        """Switch the density-gradient model on at the present bias: ramp its coefficients from 0 (classical) to
+        full strength, updating the nonlocal tunnelling after each step (it sees the band edge psi + Lambda_eff).
+        Fallback if the ramp fails: restart from the classical solution with smaller steps and, with dg_clip, a
+        five-times wider clip, then narrow the clip to its nominal width (continuation; same final model).
+        self.dg_route records which route converged."""
+        d, P = self.name, self.P
+        start = self._snapshot()
+        try:
+            self._dg_ramp(step, min_step)
+            self.dg_route = "direct"
+        except RuntimeError as e1:
+            self._restore(start)
+            self.dg_cur = 0.0
+            ds.set_parameter(device=d, name="dg_scale", value=0.0)
+            d_nom = float(P.get("dg_clip_delta", 2e-3))
+            clip = P.get("dg_clip", True)
+            if clip:
+                ds.set_parameter(device=d, name="dg_delta", value=5 * d_nom)
+            try:
+                self._dg_ramp(step / 4, min_step / 100)
+                if clip:
+                    self._sharpen_clip(d_nom)
+            except RuntimeError as e2:
+                raise RuntimeError(f"{e1}; fallback: {e2}")
+            self.dg_route = "fallback"
+        self._tunnel_final()
         self.dg_on = True
+
+    def _tunnel_final(self):
+        """Full tunnelling self-consistency, with smaller relaxation if a Newton solve inside it fails."""
+        good = self._snapshot()
+        err = None
+        for alpha, iters in ((0.5, 40), (0.25, 80), (0.1, 160)):
+            try:
+                self.update_tunnel(iters=iters, alpha=alpha)
+                return
+            except Exception as e:
+                err = e
+                self._restore(good)
+        raise RuntimeError(f"tunnelling self-consistency failed: {str(err)[:160]}")
 
     def _build_thermal(self, two_d):
         d, P = self.name, self.P
@@ -1111,7 +1170,7 @@ class Device:
                 step /= 2
                 if step < min_step:
                     raise RuntimeError(f"ramp of {pname} failed at {getattr(self, attr)}")
-        self.update_tunnel()
+        self._tunnel_final()
 
     def set_bias(self, V, step=0.05):
         self._ramp("drain_bias", "bias", V, step)

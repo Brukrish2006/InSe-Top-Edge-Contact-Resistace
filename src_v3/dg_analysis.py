@@ -1,7 +1,7 @@
 """Device-level check of the quantum result: classical vs density-gradient drift-diffusion, and quantum (QTBM)
 injection on band-edge maps that are self-consistent with each published InSe hole-mass set.
 
-Reads data_v3/dg_sets.csv (run_revision.py dg_sets) and data_v3/quantum_sets.csv (quantum_sets.py).
+Reads data_v3/dg_sets.csv and dg_retry.csv (run_revision.py dg_sets, dg_retry) and data_v3/quantum_sets.csv (quantum_sets.py).
 Writes data_v3/dg_summary.csv, figures_v3/fig22_dg.{pdf,png} and paper_v3/si_tables/tab_dg.tex.
 """
 import math
@@ -40,8 +40,12 @@ def fmt(v):
 
 def summary():
     d = pd.read_csv(os.path.join(D, "dg_sets.csv"))
+    rp = os.path.join(D, "dg_retry.csv")  # reruns of the non-converged runs (fallback route)
+    if os.path.exists(rp):
+        d = pd.concat([d, pd.read_csv(rp)], ignore_index=True)
     if "failed" in d:
         d = d[d["failed"].fillna(0) == 0]
+    d = d.drop_duplicates(["case", "set", "variant", "geom"], keep="last")
     R = d.pivot_table(index=["case", "set", "variant"], columns="geom", values="R_tot")
     q = pd.read_csv(os.path.join(D, "quantum_sets.csv")) if os.path.exists(os.path.join(D, "quantum_sets.csv")) else None
     rows = []
@@ -58,6 +62,7 @@ def summary():
                 r[f"Rtop_{var}"] = get(var, "top50"); r[f"Redge_{var}"] = get(var, "edge")
                 r[f"ratio_{var}"] = r[f"Rtop_{var}"] / r[f"Redge_{var}"]
             r["Rtop_dg_wall"] = get("dg_wall", "top50"); r["ratio_dg_wall"] = r["Rtop_dg_wall"] / r["Redge_dg"]
+            r["Redge_dg_noclip"] = get("dg_noclip", "edge")  # negative Lambda also in transport (edge contacts only)
             if q is not None:
                 for var in ("classical", "dg"):
                     s = q[(q.variant == var) & (q.case == key) & (q.set == sk)]
@@ -116,6 +121,8 @@ if __name__ == "__main__":
     sm = summary()
     pd.set_option("display.width", 220)
     cols = [c for c in ("case", "set", "ratio_classical", "ratio_dg", "ratio_dg_r3", "ratio_dg_wall", "Q_classical", "Q_dg", "W_classical", "W_dg") if c in sm]
+    sm = sm.assign(edge_noclip_over_classical=sm.Redge_dg_noclip / sm.Redge_classical)
+    cols += ["edge_noclip_over_classical"]
     print(sm[cols].to_string(float_format=lambda v: f"{v:.3g}"))
     sm2 = sm.assign(fe=sm.Redge_dg / sm.Redge_classical, ft=sm.Rtop_dg / sm.Rtop_classical)
     print("DG raises edge R by", sm2.fe.min(), "-", sm2.fe.max(), "; top R by", sm2.ft.min(), "-", sm2.ft.max())
