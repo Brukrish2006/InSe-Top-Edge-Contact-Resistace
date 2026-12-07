@@ -912,8 +912,9 @@ def tasks_dg_sets():
     (quantum-corrected) drift-diffusion, each self-consistent with the set's own masses; the band-edge maps
     are written for the quantum injection calculation (quantum_sets.py). Interlayer-only sensitivity variants:
     dg_r3 (r = 3 coefficient), dg_wall (vdW-gap wall at top contacts), dg_noclip (negative Lambda also enters
-    transport; DG_VARIANTS must name it)."""
-    sel = os.environ.get("DG_VARIANTS", "classical,dg,dg_r3,dg_wall").split(",")
+    transport; edge contacts only, since under a top contact the unclipped Lambda reaches -18 V and the run
+    does not converge)."""
+    sel = os.environ.get("DG_VARIANTS", "classical,dg,dg_r3,dg_wall,dg_noclip").split(",")
     T = []
     for case, key, Phi, P0 in _set_cases():
         for sk, (m_par, m_c) in INSE_SETS.items():
@@ -924,6 +925,8 @@ def tasks_dg_sets():
                     continue
                 for kind in GEOMS:
                     if var == "dg_wall" and kind == "edge":  # the variant changes only top contacts
+                        continue
+                    if var == "dg_noclip" and kind != "edge":  # unclipped Lambda reaches -18 V under a top contact
                         continue
                     P = _tensor(dict(P0, thermal=False, **extra), m_par, m_c=m_c, disp="kane", obl=True)
                     steps = [{"VG": -3.0, "save": False}, {"V": 0.05}]

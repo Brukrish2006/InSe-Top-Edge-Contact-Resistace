@@ -2,7 +2,9 @@
 
 Reads data_v3/{mass_phase_fine,mass_gw,mass_heavy}.csv (drift-diffusion, best straight WKB path) and
 data_v3/quantum_grid_metal_fine.csv (QTBM and WKB injection on the drift-diffusion band-edge maps).
-Writes data_v3/threshold_summary.csv, data_v3/inse_mass_sets.csv and figures_v3/fig20_quantum.{pdf,png}.
+Writes data_v3/threshold_summary.csv, data_v3/inse_mass_sets.csv, data_v3/confinement_summary.csv and
+figures_v3/fig20_quantum.{pdf,png}, fig21_confinement.{pdf,png}. Direct pinning (1.05 eV) is read from
+data_v3/quantum_grid_metal_fine_direct.csv when present.
 """
 import os
 
@@ -22,7 +24,7 @@ plt.rcParams.update({"font.size": 9, "axes.labelsize": 9, "legend.fontsize": 7, 
                      "ytick.labelsize": 8, "lines.linewidth": 1.6, "axes.spines.top": False,
                      "axes.spines.right": False, "savefig.dpi": 300})
 BLUE, ORANGE, GREEN, YELLOW, INK, GREY = "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#3a3a38", "#9a9a96"
-QCASE = {"unpinned": "unpinned", "interlayer": "interlayer (measured)", "phiB0.8": "phiB=0.8"}
+QCASE = {"unpinned": "unpinned", "interlayer": "interlayer (measured)", "phiB0.8": "phiB=0.8", "direct": "direct (measured)"}
 SETS = {"PL": (0.73, 0.17), "ARPES": (0.95, 0.17), "calc+GWc": (0.9, 0.078), "GW": (5.35, 0.078)}
 MARK = {"PL": "s", "ARPES": "*", "calc+GWc": "o", "GW": "D"}
 LABEL = {"PL": "experiment (acceptor PL)", "ARPES": "ARPES / calc. in-plane, bulk $m_c$",
@@ -55,6 +57,9 @@ def load():
     dd = pd.concat(parts).groupby(["case", "m_c", "m_par", "geom"]).R_tot.mean().unstack()
     dd["r"] = dd["top50"] / dd["edge"]
     q = pd.read_csv(os.path.join(D, "quantum_grid_metal_fine.csv"))
+    qd_ = os.path.join(D, "quantum_grid_metal_fine_direct.csv")  # direct pinning (1.05 eV), separate run
+    if os.path.exists(qd_):
+        q = pd.concat([q, pd.read_csv(qd_)], ignore_index=True)
     q["rq"] = q.J_edge_q / q.J_top_q   # = R_top/R_edge of the injection alone
     q["rw"] = q.J_edge_w / q.J_top_w
     return dd, q
@@ -84,6 +89,8 @@ def tables(dd, q):
             out.append(dict(case=case, set=k, m_par=mp, m_c=mc, model="drift-diffusion", top_over_edge=interp(t, mp, mc)))
     for qc_, case in QCASE.items():
         s = q[q.case == qc_]
+        if s.empty:
+            continue
         for col, lab in (("rw", "WKB injection"), ("rq", "quantum injection")):
             t = s.pivot(index="m_c", columns="m_par", values=col)
             for k, (mp, mc) in SETS.items():
@@ -93,15 +100,23 @@ def tables(dd, q):
     return thr, sets
 
 
-def figure(dd, q):
+CASES4 = ("unpinned", "interlayer", "phiB0.8", "direct")
+PB = {"unpinned": 0.25, "interlayer": 0.52, "phiB0.8": 0.80, "direct": 1.05}
+TITLE = {"unpinned": "(a) Pt, unpinned", "interlayer": "(b) Pt, interlayer", "phiB0.8": "(c) fixed barrier",
+         "direct": "(d) Pt, direct pinning"}
+CCOL = {"unpinned": BLUE, "interlayer": YELLOW, "phiB0.8": GREEN, "direct": INK}
+CMK = {"unpinned": "o", "interlayer": "s", "phiB0.8": "^", "direct": "D"}
+
+
+def figure(dd, q, thr):
+    cases = [c for c in CASES4 if (q.case == c).any()]
     norm = TwoSlopeNorm(vmin=-4, vcenter=0, vmax=4)
-    fig = plt.figure(figsize=(6.8, 2.9))
-    gs = fig.add_gridspec(1, 6, width_ratios=[1, 1, 1, 0.07, 0.95, 1.35], wspace=0.28)
-    axs = [fig.add_subplot(gs[0, k]) for k in range(3)]
-    titles = {"unpinned": "(a) Pt, unpinned", "interlayer": "(b) Pt, interlayer", "phiB0.8": "(c) 0.8 eV"}
-    pb = {"unpinned": 0.25, "interlayer": 0.52, "phiB0.8": 0.80}
-    for k, qc_ in enumerate(("unpinned", "interlayer", "phiB0.8")):
-        ax = axs[k]
+    fig = plt.figure(figsize=(6.9, 5.3))
+    gs = fig.add_gridspec(2, 1, height_ratios=[1, 1.05], hspace=0.62)
+    gt = gs[0].subgridspec(1, len(cases) + 1, width_ratios=[1] * len(cases) + [0.07], wspace=0.12)
+    gb = gs[1].subgridspec(1, 2, wspace=0.42)
+    for k, qc_ in enumerate(cases):
+        ax = fig.add_subplot(gt[0, k])
         s = q[q.case == qc_]
         rq = np.log10(s.pivot(index="m_c", columns="m_par", values="rq"))
         rw = np.log10(s.pivot(index="m_c", columns="m_par", values="rw"))
@@ -118,29 +133,53 @@ def figure(dd, q):
         ax.set_xticks(np.log10([0.3, 0.9, 1.9, 5.35])); ax.set_xticklabels(["0.3", "0.9", "1.9", "5.35"], fontsize=7)
         yt = [0.078, 0.17, 0.4, 0.9]
         ax.set_yticks(np.log10(yt)); ax.set_yticklabels([f"{v:g}" for v in yt] if k == 0 else [], fontsize=7)
-        ax.set_title(f"{titles[qc_]}\n$\\phi_{{Bp}}$={pb[qc_]:.2f} eV", loc="left", fontsize=8)
+        ax.set_title(f"{TITLE[qc_]}\n$\\phi_{{Bp}}$={PB[qc_]:.2f} eV", loc="left", fontsize=7.5)
         ax.set_xlabel(r"$m_\parallel$ ($m_0$)", fontsize=8)
-    axs[0].set_ylabel(r"$m_c$ ($m_0$)", fontsize=8)
-    cax = fig.add_subplot(gs[0, 3])
+        if k == 0:
+            ax.set_ylabel(r"$m_c$ ($m_0$)", fontsize=8)
+    cax = fig.add_subplot(gt[0, len(cases)])
     cb = fig.colorbar(im, cax=cax); cb.set_label(r"$\log_{10}(J^{\rm edge}/J^{\rm top})$", fontsize=7); cb.ax.tick_params(labelsize=7)
-    ax = fig.add_subplot(gs[0, 5])
-    cols = {"unpinned": BLUE, "interlayer": YELLOW, "phiB0.8": INK}
-    for qc_ in ("unpinned", "interlayer", "phiB0.8"):
+    # (e) quantum / WKB injection at m_c = 0.17
+    ax = fig.add_subplot(gb[0, 0])
+    for qc_ in cases:
         s = q[(q.case == qc_) & np.isclose(q.m_c, 0.17)].sort_values("m_par")
-        ax.loglog(s.m_par, s.J_edge_q / s.J_edge_w, "o-", color=cols[qc_], ms=3)
-        ax.loglog(s.m_par, s.J_top_q / s.J_top_w, "s--", color=cols[qc_], ms=3, mfc="white")
-        ax.text(6.2, (s.J_top_q / s.J_top_w).iloc[-1], f"{pb[qc_]:.2f}", color=cols[qc_], fontsize=6, va="center")
+        ax.loglog(s.m_par, s.J_edge_q / s.J_edge_w, CMK[qc_] + "-", color=CCOL[qc_], ms=3)
+        ax.loglog(s.m_par, s.J_top_q / s.J_top_w, CMK[qc_] + "--", color=CCOL[qc_], ms=3, mfc="white")
+        ax.text(6.3, (s.J_edge_q / s.J_edge_w).iloc[-1], f"{PB[qc_]:.2f} eV", color=CCOL[qc_], fontsize=6, va="center")
+    ax.set_xlim(0.26, 11)
     ax.axhline(1, color=GREY, lw=0.8)
     ax.set_xlabel(r"$m_\parallel$ ($m_0$), $m_c=0.17~m_0$", fontsize=8); ax.set_ylabel("quantum / WKB injection", fontsize=8)
     ax.set_xticks([0.3, 0.9, 1.9, 5.35]); ax.set_xticklabels(["0.3", "0.9", "1.9", "5.35"], fontsize=7)
     ax.xaxis.set_minor_formatter(plt.NullFormatter())
-    ax.text(0.32, 1.6, "top contacts", fontsize=6.5, color=INK); ax.text(0.32, 2.5e-5, "edge contacts", fontsize=6.5, color=INK)
-    ax.set_ylim(1e-5, 10)
-    ax.set_title("(d) quantum/WKB", loc="left", fontsize=8)
+    ax.text(0.32, 2.0, "top contacts (dashed)", fontsize=6.5, color=INK)
+    ax.text(0.32, 1.3e-6, "edge contacts (solid)", fontsize=6.5, color=INK)
+    ax.set_ylim(5e-7, 10)
+    ax.set_title("(e) quantum/WKB injection", loc="left", fontsize=8)
+    ax.grid(True, color="#e4e4e0", lw=0.6)
+    # (f) threshold mass ratio versus barrier
+    ax = fig.add_subplot(gb[0, 1])
+    inv = {v: k for k, v in QCASE.items()}
+    for case, t in thr.groupby("case"):
+        qc_ = inv.get(case)
+        if qc_ is None:
+            continue
+        x = PB[qc_]
+        a = t.dropna(subset=["thr_dd"]); ax.semilogy(np.full(len(a), x - 0.022), a.thr_dd, "o", color=GREY, ms=3.5)
+        if "thr_q" in t:
+            b = t.dropna(subset=["thr_q"]); ax.semilogy(np.full(len(b), x + 0.022), b.thr_q, CMK[qc_], color=CCOL[qc_], ms=4)
+    ax.axhline(1, color=GREY, lw=0.8, ls=":")
+    ax.set_xlim(0.15, 1.15); ax.set_ylim(0.5, 50)
+    ax.set_xticks([0.25, 0.52, 0.8, 1.05]); ax.set_xticklabels(["0.25", "0.52", "0.80", "1.05"], fontsize=7)
+    ax.set_xlabel(r"hole barrier $\phi_{Bp}$ (eV)", fontsize=8); ax.set_ylabel(r"threshold $m_\parallel/m_c$", fontsize=8)
+    ax.text(0.17, 0.62, "isotropic", fontsize=6.5, color=GREY)
+    ax.legend(handles=[Line2D([], [], color=GREY, marker="o", ls="none", ms=3.5, label="semiclassical (drift-diffusion)"),
+                       Line2D([], [], color=INK, marker="D", ls="none", ms=4, label="quantum (colours as in e)")],
+              frameon=False, fontsize=6.3, loc="upper right")
+    ax.set_title("(f) top wins above the threshold", loc="left", fontsize=8)
     ax.grid(True, color="#e4e4e0", lw=0.6)
     hs = [Line2D([], [], color=INK, lw=1.3, label="equal, quantum"), Line2D([], [], color=INK, lw=1.0, ls="--", label="equal, WKB")] + \
          [Line2D([], [], color="k", marker=MARK[k], mfc="white", ls="none", ms=6 if k == "ARPES" else 4.5, label=LABEL[k]) for k in SETS]
-    fig.legend(handles=hs, loc="lower center", ncol=3, fontsize=6.3, frameon=False, bbox_to_anchor=(0.5, -0.2),
+    fig.legend(handles=hs, loc="lower center", ncol=3, fontsize=6.3, frameon=False, bbox_to_anchor=(0.5, 0.455),
                handletextpad=0.3, columnspacing=0.9)
     for ext in ("pdf", "png"):
         fig.savefig(os.path.join(F, f"fig20_quantum.{ext}"), bbox_inches="tight")
@@ -170,6 +209,8 @@ def confinement(q):
     med = q.pivot_table(index="m_c", columns="case", values="e", aggfunc="median")
     rows = []
     for c in med.columns:
+        if not os.path.exists(os.path.join(D, "qmaps", f"edge_{c}.csv")):
+            continue
         for mc in med.index:
             yi, Vi, E1, _ = subband(c, mc)
             rows.append(dict(case=c, m_c=mc, shift=E1 - Vi.min(), boltz=np.exp(-(E1 - Vi.min()) / kT), median_edge_QW=med.loc[mc, c]))
@@ -190,12 +231,11 @@ def confinement(q):
     from matplotlib.lines import Line2D as _L
     ax[0].legend(handles=[_L([], [], color=INK, lw=1.6, label="classical band edge"), _L([], [], color=GREY, lw=1.0, ls="--", label="lowest subband $E_1$"),
                           _L([], [], color=GREY, lw=1.0, label=r"$|\psi_1|^2$ (scaled)")], frameon=False, fontsize=6.3, loc="upper right")
-    cols = {"unpinned": BLUE, "interlayer": YELLOW, "phiB0.8": INK}
-    pb = {"unpinned": 0.25, "interlayer": 0.52, "phiB0.8": 0.80}
-    mk = {"unpinned": "o", "interlayer": "s", "phiB0.8": "^"}
-    for c in ("unpinned", "interlayer", "phiB0.8"):
+    for c in CASES4:
         t = cf[cf.case == c]
-        ax[1].loglog(t.m_c, t.median_edge_QW, mk[c], color=cols[c], ms=4.5, label=f"quantum/WKB, {pb[c]:.2f} eV")
+        if t.empty:
+            continue
+        ax[1].loglog(t.m_c, t.median_edge_QW, CMK[c], color=CCOL[c], ms=4.5, label=f"quantum/WKB, {PB[c]:.2f} eV")
     t = cf[cf.case == "interlayer"]
     ax[1].loglog(t.m_c, t.boltz, color=GREY, lw=1.3, ls="--", label=r"$\exp(-\Delta E_1/kT)$")
     ax[1].set_xlabel(r"$m_c$ ($m_0$)"); ax[1].set_ylabel("edge injection, quantum/WKB (median)")
@@ -218,9 +258,11 @@ if __name__ == "__main__":
     print(sets.pivot_table(index=["case", "set"], columns="model", values="top_over_edge").to_string(float_format=lambda v: f"{v:.3g}"))
     for qc_ in QCASE:
         s = q[q.case == qc_]
+        if s.empty:
+            continue
         e = s.J_edge_q / s.J_edge_w; t = s.J_top_q / s.J_top_w
         print(f"{qc_:10s} edge Q/W: min {e.min():.2g} median {e.median():.2g} max {e.max():.2g} | "
               f"top Q/W: min {t.min():.2g} median {t.median():.2g} max {t.max():.2g}")
-    figure(dd, q)
+    figure(dd, q, thr)
     cf = confinement(q)
     print(cf.to_string(float_format=lambda v: f"{v:.3g}"))
