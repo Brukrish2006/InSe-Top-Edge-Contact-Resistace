@@ -92,6 +92,9 @@ DEFAULTS = dict(
     dg_wall_ox=(3.0, 0.5),   # (barrier eV, mass m0) of the film/oxide interface: Robin wall for sqrt p
     dg_wall_surf=(4.0, 1.0), # free film surfaces (vacuum/air)
     dg_contact_wall=False,   # True: top/bottom contacts act as a vdW-gap wall for sqrt p (default: Lambda = 0)
+    dg_clip=True,            # only the confinement part Lambda >= 0 enters hole transport (smooth max, width
+    dg_clip_delta=2e-3,      #   dg_clip_delta V); Lambda < 0 in Schottky depletion layers mimics tunnelling,
+                             #   which the nonlocal WKB model already treats
 )
 
 
@@ -490,7 +493,7 @@ class Device:
             ds.node_solution(device=d, region=SEMI, name="Lambda")
             ds.edge_from_node_model(device=d, region=SEMI, node_model="Lambda")
             ds.set_node_values(device=d, region=SEMI, name="Lambda", values=[0.0] * nn)
-            vdp = f"((Potential@n0+Lambda@n0-Potential@n1-Lambda@n1)/{Vte}+{dp0}-{dp1})"
+            vdp = f"((Potential@n0+{self._lam_expr('@n0')}-Potential@n1-{self._lam_expr('@n1')})/{Vte}+{dp0}-{dp1})"
         else:
             vdp = f"((Potential@n0-Potential@n1)/{Vte}+{dp0}-{dp1})"
         vdn = f"((Potential@n0-Potential@n1)/{Vte}-{dn0}+{dn1})"
@@ -539,7 +542,7 @@ class Device:
             else:
                 vp = f"(A_p*{T}*{T}/(q*Nv300*pow({T}/300,1.5)))"
                 vn = f"(A_n*{T}*{T}/(q*Nc300*pow({T}/300,1.5)))"
-            pb_ = "(phiBp+Lambda)" if self.dg else "phiBp"  # quantum potential raises the effective barrier
+            pb_ = f"(phiBp+{self._lam_expr()})" if self.dg else "phiBp"  # quantum potential raises the barrier
             if self.fd:
                 peq = f"(Nv300*pow({T}/300,1.5)*{F12_expr(f'-{pb_}/(kq*{T})')})"
                 neq = f"(Nc300*pow({T}/300,1.5)*{F12_expr(f'-phiBn/(kq*{T})')})"
@@ -570,6 +573,50 @@ class Device:
 
     # ------------------------------------------------------------------ density gradient (holes)
     HB2_QM0 = hbar * hbar / (q * m0) * 1e4  # V cm^2
+
+    def _lam_expr(self, sfx=""):
+        """Effective quantum potential entering hole transport (expression): Lambda itself, or with dg_clip its
+        smooth non-negative part 0.5 (L + sqrt(L^2 + d^2) - d), which is 0 at L = 0 and -d/2 for L << 0."""
+        L = f"Lambda{sfx}"
+        if not self.P.get("dg_clip", True):
+            return L
+        d = float(self.P.get("dg_clip_delta", 2e-3))
+        return f"(0.5*({L}+pow({L}*{L}+{d * d!r},0.5)-{d!r}))"
+
+    def lam_eff(self):
+        """Effective quantum potential (V) at the nodes (numpy), as it enters transport and tunnelling."""
+        if not getattr(self, "dg", False):
+            return np.zeros(self.nn)
+        L = self.nodev("Lambda")
+        if not self.P.get("dg_clip", True):
+            return L
+        d = float(self.P.get("dg_clip_delta", 2e-3))
+        return 0.5 * (L + np.sqrt(L * L + d * d) - d)
+
+    # ------------------------------------------------------------------ solution snapshots (failed steps)
+    _SNAP_VARS = ("Potential", "Holes", "Electrons", "Lambda", "T", "Gtp_a", "Gtn_a", "Gtp_b", "Gtn_b", "Htun", "Gp", "Gn")
+
+    def _snapshot(self):
+        """Copy of every node solution and of the tunnelling state, to undo a failed Newton step (a floating-point
+        error inside a model evaluation can leave the solution half-updated)."""
+        import copy
+        d = self.name
+        snap = {}
+        for reg in ds.get_region_list(device=d):
+            have = set(ds.get_node_model_list(device=d, region=reg))
+            for v in self._SNAP_VARS:
+                if v in have:
+                    snap[(reg, v)] = ds.get_node_model_values(device=d, region=reg, name=v)
+        tun = {k: copy.deepcopy(getattr(self, k)) for k in ("tun_src", "tun_H", "tun_lag") if hasattr(self, k)}
+        return snap, tun
+
+    def _restore(self, state):
+        snap, tun = state
+        d = self.name
+        for (reg, v), vals in snap.items():
+            ds.set_node_values(device=d, region=reg, name=v, values=list(vals))
+        for k, val in tun.items():
+            setattr(self, k, val)
 
     def _dg_wall(self, EB, mb):
         """Robin coefficient W = 2 b_s kappa_eff = hbar^2 kappa / (2 r q m_b) (V cm) of a barrier (EB eV, mass mb)
@@ -640,9 +687,11 @@ class Device:
 
     def enable_dg(self, step=0.02, min_step=1e-4):
         """Ramp the density-gradient coefficients from 0 (classical) to full strength at the present bias,
-        updating the nonlocal tunnelling after each step (it sees the effective band edge psi + Lambda)."""
+        updating the nonlocal tunnelling after each step (it sees the effective band edge psi + Lambda_eff).
+        A failed step restores the last converged solution and retries with half the step."""
         d = self.name
         cur = float(getattr(self, "dg_cur", 0.0))
+        good = self._snapshot()
         while cur < 1.0 - 1e-12:
             tgt = min(1.0, cur + step)
             ds.set_parameter(device=d, name="dg_scale", value=tgt)
@@ -651,16 +700,14 @@ class Device:
                 self.update_tunnel(iters=3, tol=1e-2)
                 cur = tgt
                 self.dg_cur = cur
+                good = self._snapshot()
                 step = min(step * 1.5, 0.2)
             except Exception as e:
                 ds.set_parameter(device=d, name="dg_scale", value=cur)
+                self._restore(good)
                 step /= 2
                 if step < min_step:
-                    raise RuntimeError(f"density-gradient ramp failed at scale {cur:.4g}: {str(e)[:120]}")
-                try:
-                    self._solve(it=100)
-                except Exception:
-                    pass
+                    raise RuntimeError(f"density-gradient ramp failed at scale {cur:.4g}: {str(e)[:160]}")
         self.update_tunnel()
         self.dg_on = True
 
@@ -945,7 +992,7 @@ class Device:
                 continue
             vol = self.nodev("NodeVolume"); csa = self.nodev("ContactSurfaceArea")
             ph = self._phi()
-            psi_p = psi + self.nodev("Lambda") if getattr(self, "dg", False) else psi  # effective hole band edge
+            psi_p = psi + self.lam_eff() if getattr(self, "dg", False) else psi  # effective hole band edge
             p, n = self.nodev("Holes"), self.nodev("Electrons")
             Vt = self.D["Vt"]
             A = {"p": self.D["A_p"], "n": self.D["A_n"]}
@@ -1038,7 +1085,7 @@ class Device:
         ep = np.log(p / Nv) + (np.array([eta_inv(u) - math.log(u) for u in p / Nv]) if self.fd else 0)
         en = np.log(n / Nc) + (np.array([eta_inv(u) - math.log(u) for u in n / Nc]) if self.fd else 0)
         Cv = self.Cv
-        lam = self.nodev("Lambda") if getattr(self, "dg", False) else 0.0
+        lam = self.lam_eff() if getattr(self, "dg", False) else 0.0
         return dict(phip=psi - Cv + lam + Vt * ep, phin=psi - Cv - self.Eg - Vt * en, psi=psi)
 
     # ------------------------------------------------------------------ solving
@@ -1047,6 +1094,7 @@ class Device:
 
     def _ramp(self, pname, attr, V, step, min_step=1e-4, max_step=0.1):
         d = self.name
+        good = self._snapshot()
         while abs(getattr(self, attr) - V) > 1e-12:
             s = math.copysign(min(step, abs(V - getattr(self, attr))), V - getattr(self, attr))
             target = getattr(self, attr) + s
@@ -1055,16 +1103,14 @@ class Device:
                 self._solve()
                 self.update_tunnel(iters=3, tol=1e-2)
                 setattr(self, attr, target)
+                good = self._snapshot()
                 step = min(step * 1.5, max_step)
             except Exception:
                 ds.set_parameter(device=d, name=pname, value=getattr(self, attr))
+                self._restore(good)
                 step /= 2
                 if step < min_step:
                     raise RuntimeError(f"ramp of {pname} failed at {getattr(self, attr)}")
-                try:
-                    self._solve()
-                except Exception:
-                    pass
         self.update_tunnel()
 
     def set_bias(self, V, step=0.05):

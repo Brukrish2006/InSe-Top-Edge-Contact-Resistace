@@ -63,11 +63,12 @@ def run_dev(spec):
                 os.makedirs(qd, exist_ok=True)
                 psi = dv.nodev("Potential"); ph = dv._phi()
                 fn = os.path.join(qd, st["dump"] + ".csv")
-                lam = dv.nodev("Lambda") if getattr(dv, "dg", False) else np.zeros(len(psi))
+                lam = dv.lam_eff()  # quantum potential entering transport (zeros without density gradient)
+                lraw = dv.nodev("Lambda") if getattr(dv, "dg", False) else np.zeros(len(psi))
                 with open(fn, "w") as fh:
-                    fh.write("x_nm,y_nm,Ev_eV,phip_V,Lambda_V\n")
-                    for xx, yy, pp, qq, ll in zip(dv.nodev("x"), dv.nodev("y"), psi, ph["phip"], lam):
-                        fh.write(f"{xx * 1e7:.5f},{yy * 1e7:.5f},{-pp + dv.Cv:.6f},{qq:.6f},{ll:.6f}\n")
+                    fh.write("x_nm,y_nm,Ev_eV,phip_V,Lambda_V,Lambda_raw_V\n")
+                    for xx, yy, pp, qq, ll, lr in zip(dv.nodev("x"), dv.nodev("y"), psi, ph["phip"], lam, lraw):
+                        fh.write(f"{xx * 1e7:.5f},{yy * 1e7:.5f},{-pp + dv.Cv:.6f},{qq:.6f},{ll:.6f},{lr:.6f}\n")
                 with open(fn.replace(".csv", "_meta.txt"), "w") as fh:
                     g_ = dv.geo
                     fh.write(f"kind={kind}\nphiBp={dv.phiBp}\nT_vdW={dv.T_vdW}\nEg={dv.Eg}\nt_nm={g_['t'] * 1e7}\n"
@@ -909,14 +910,17 @@ def _set_cases():
 def tasks_dg_sets():
     """Published InSe hole-mass sets at four barriers: classical drift-diffusion and density-gradient
     (quantum-corrected) drift-diffusion, each self-consistent with the set's own masses; the band-edge maps
-    are written for the quantum injection calculation (quantum_sets.py). dg_r3: r = 3 coefficient (interlayer)."""
+    are written for the quantum injection calculation (quantum_sets.py). Interlayer-only sensitivity variants:
+    dg_r3 (r = 3 coefficient), dg_wall (vdW-gap wall at top contacts), dg_noclip (negative Lambda also enters
+    transport; DG_VARIANTS must name it)."""
     sel = os.environ.get("DG_VARIANTS", "classical,dg,dg_r3,dg_wall").split(",")
     T = []
     for case, key, Phi, P0 in _set_cases():
         for sk, (m_par, m_c) in INSE_SETS.items():
             for var, extra in (("classical", {}), ("dg", dict(dg=True, dg_r=1.0)), ("dg_r3", dict(dg=True, dg_r=3.0)),
-                               ("dg_wall", dict(dg=True, dg_r=1.0, dg_contact_wall=True))):
-                if var not in sel or (var in ("dg_r3", "dg_wall") and key != "interlayer"):
+                               ("dg_wall", dict(dg=True, dg_r=1.0, dg_contact_wall=True)),
+                               ("dg_noclip", dict(dg=True, dg_r=1.0, dg_clip=False))):
+                if var not in sel or (var in ("dg_r3", "dg_wall", "dg_noclip") and key != "interlayer"):
                     continue
                 for kind in GEOMS:
                     if var == "dg_wall" and kind == "edge":  # the variant changes only top contacts
