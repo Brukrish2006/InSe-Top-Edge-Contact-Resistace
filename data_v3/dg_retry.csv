@@ -1,0 +1,7 @@
+geom,Lc_nm,Lch_nm,t_nm,Eg,chi,Phi_M,phiBp,V,VG,I,I_tun,tun_share,R_tot,R_c,R_ch,frac_contact,Tmax,P_el,P_out,T_source,T_drain,P_junction,P_tunnel,P_bulk,p_sheet,n_sheet,case,set,m_par,m_c,variant,dg_route,failed,err
+edge,0.0,50.00000000000001,5.0,1.3912890620249416,4.51072343782304,5.65,0.25201249984798046,0.05,-3.0,0.004628129412512229,0.004559963005943752,0.9852712833862881,10.803500840928113,3.9025605325209627,2.998379775886188,0.7224622073867862,nan,0.00023140647062561148,nan,nan,nan,nan,nan,nan,5380355672344.111,9.181214080472202e-14,unpinned,calcGWc,0.9,0.078,dg,direct,,
+top50,,,,,,5.65,,,,,,,,,,,,,,,,,,,,,unpinned,GW,5.35,0.078,dg,,1,"density-gradient ramp failed at scale 0: DEVSIM FATAL: while factorizing matrix using python solver
+Python Command faile"
+top50,50.0,50.00000000000001,5.0,1.3912890620249416,4.51072343782304,5.65,0.25201249984798046,0.05,-3.0,0.02440299726150335,0.0243973620522668,0.999769077168015,2.0489286403714386,0.9594891867863158,0.1299502667988073,0.9365764799035416,nan,0.0012201498630751676,nan,nan,nan,nan,nan,nan,5391276977091.614,1.0760815611429168e-13,unpinned,calcGWc,0.9,0.078,dg,fallback,,
+edge,,,,,,5.65,,,,,,,,,,,,,,,,,,,,,direct (measured),GW,5.35,0.078,dg,,1,"density-gradient ramp failed at scale 0.1021: Convergence failure!
+; fallback: density-gradient ramp failed at scale 0.1"
