@@ -1,6 +1,7 @@
 """Insert the bibliography into InSe_v3.tex in order of first citation."""
 import re, sys
 B = {
+"refguolund02": r"J.~Guo and M.S.~Lundstrom, \textit{A computational study of thin-body, double-gate, Schottky barrier MOSFETs}, IEEE Trans.\ Electron Devices \textbf{49}, 1897 (2002), \doi{10.1109/TED.2002.804696}.",
 "refknoch02": r"J.~Knoch and J.~Appenzeller, \textit{Impact of the channel thickness on the performance of Schottky barrier metal--oxide--semiconductor field-effect transistors}, Appl.\ Phys.\ Lett.\ \textbf{81}, 3082 (2002), \doi{10.1063/1.1513657}.",
 "refknoch06": r"J.~Knoch, M.~Zhang, S.~Mantl and J.~Appenzeller, \textit{On the performance of single-gated ultrathin-body SOI Schottky-barrier MOSFETs}, IEEE Trans.\ Electron Devices \textbf{53}, 1669 (2006), \doi{10.1109/TED.2006.877262}.",
 "reflent": r"C.S.~Lent and D.J.~Kirkner, \textit{The quantum transmitting boundary method}, J.\ Appl.\ Phys.\ \textbf{67}, 6353 (1990), \doi{10.1063/1.345156}.",
