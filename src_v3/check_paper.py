@@ -474,16 +474,21 @@ if ga is not None:
 
 # ---------------------------------------------------------------- Sec. 3.5: quantum injection
 qg = rd("quantum_grid_metal_fine")
+_qgd = rd("quantum_grid_metal_fine_direct")
 if qg is not None:
-    head("Sec. 3.5  quantum vs WKB injection on the drift-diffusion maps (quantum_grid_metal_fine.csv)")
-    q("quantum grid points", float(len(qg)), 168, tol=-0.5)
+    if _qgd is not None:  # direct pinning (1.05 eV): separate run; duplicate rows of a repeated run are identical
+        qg = pd.concat([qg, _qgd.drop_duplicates()], ignore_index=True)
+    head("Sec. 3.5  quantum vs WKB injection on the drift-diffusion maps (quantum_grid_metal_fine[_direct].csv)")
+    q("barriers in the quantum grid", float(qg.case.nunique()), 4, tol=-0.5)
+    q("mass points per barrier (min)", float(qg.groupby("case").size().min()), 56, tol=-0.5)
+    q("mass points per barrier (max)", float(qg.groupby("case").size().max()), 56, tol=-0.5)
     qg = qg.assign(rq=qg.J_edge_q / qg.J_top_q, rw=qg.J_edge_w / qg.J_top_w, e=qg.J_edge_q / qg.J_edge_w, t=qg.J_top_q / qg.J_top_w)
     med_t = qg.groupby("case").t.median(); med_e = qg.groupby("case").e.median()
-    q("top Q/W median min", med_t.min(), 0.11, 0.05); q("top Q/W median max", med_t.max(), 0.93, 0.02)
+    q("top Q/W median min", med_t.min(), 0.09, 0.05); q("top Q/W median max", med_t.max(), 0.93, 0.02)
     tt = qg[qg.m_c >= 0.25].t
-    q("top Q/W min for m_c>=0.25", tt.min(), 0.1, 0.15); q("top Q/W max for m_c>=0.25", tt.max(), 4, 0.05)
-    q("edge Q/W max", qg.e.max(), 0.16, 0.04); q("edge Q/W min", qg.e.min(), 4e-6, 0.05)
-    q("edge Q/W median min", med_e.min(), 6e-4, 0.06); q("edge Q/W median max", med_e.max(), 5e-3, 0.06)
+    q("top Q/W min for m_c>=0.25", tt.min(), 0.08, 0.05); q("top Q/W max for m_c>=0.25", tt.max(), 4, 0.05)
+    q("edge Q/W max", qg.e.max(), 0.16, 0.04); q("edge Q/W min (1 s.f.)", qg.e.min(), 2e-6, 0.25)
+    q("edge Q/W median min", med_e.min(), 3e-4, 0.06); q("edge Q/W median max", med_e.max(), 5e-3, 0.06)
     def qthr(case, col, mcs):
         out = []
         for mc_ in mcs:
@@ -491,7 +496,9 @@ if qg is not None:
             out.append(crossing(t_.m_par.values, (1 / t_[col]).values) / mc_)  # top/edge resistance-like = J_top/J_edge
         return out
     for case, mcs, lo, hi in (("unpinned", (0.25, 0.4, 0.6, 0.9), 1.4, 2.5), ("interlayer", (0.25, 0.4, 0.6, 0.9), 1.4, 1.9),
-                              ("phiB0.8", (0.4, 0.6, 0.9), 1.1, 1.3)):
+                              ("phiB0.8", (0.4, 0.6, 0.9), 1.1, 1.3), ("direct", (0.4, 0.6, 0.9), 0.83, 0.91)):
+        if case not in set(qg.case):
+            continue
         t_ = qthr(case, "rq", mcs)
         q(f"quantum threshold min {case}", min(t_), lo, 0.04); q(f"quantum threshold max {case}", max(t_), hi, 0.04)
     # WKB-on-maps vs drift-diffusion thresholds agree within 20 %
@@ -499,18 +506,24 @@ if qg is not None:
     rext = ratio(_ext, ["case", "m_c", "m_par"])
     dev = []
     for qc_, dc_, mcs in (("interlayer", "interlayer (measured)", (0.078, 0.12, 0.17, 0.25)), ("phiB0.8", "phiB=0.8", (0.12, 0.17, 0.25)),
-                          ("unpinned", "unpinned", (0.078, 0.12))):
+                          ("unpinned", "unpinned", (0.078, 0.12)), ("direct", "direct (measured)", (0.17, 0.25, 0.4, 0.6, 0.9))):
+        if qc_ not in set(qg.case):
+            continue
         w_ = qthr(qc_, "rw", mcs)
         d_ = [crossing(rext[dc_][mc_].sort_index().index, rext[dc_][mc_].sort_index().values) / mc_ for mc_ in mcs]
         dev += [abs(a_ / b_ - 1) for a_, b_ in zip(w_, d_)]
-    q("max deviation WKB-on-maps vs drift-diffusion threshold (must be < 0.2)", max(dev), 0.16, tol=-0.04)
+    q("max deviation WKB-on-maps vs drift-diffusion threshold (must be < 0.2)", max(dev), 0.18, tol=-0.02)
     from scipy.interpolate import RegularGridInterpolator as _RGI
-    iso = []
+    iso = {}
     for c in qg.case.unique():
         u = qg[qg.case == c].pivot(index="m_c", columns="m_par", values="rq")
         g = _RGI((np.log(u.index.values), np.log(u.columns.values)), np.log(u.values))
-        iso += [float(np.exp(g([[np.log(m_), np.log(m_)]])[0])) for m_ in (0.3, 0.4, 0.6, 0.9)]
-    q("isotropic 0.3-0.9: edge wins, min", min(iso), 1.6, 0.03); q("isotropic: edge wins, max", max(iso), 12, 0.05)
+        iso[c] = [float(np.exp(g([[np.log(m_), np.log(m_)]])[0])) for m_ in (0.3, 0.4, 0.6, 0.9)]
+    i3 = sum((v for k, v in iso.items() if k != "direct"), [])
+    q("isotropic 0.3-0.9 at 0.25-0.8 eV: edge wins, min", min(i3), 1.6, 0.03); q("isotropic: edge wins, max", max(i3), 12, 0.05)
+    if "direct" in iso:
+        q("isotropic at 1.05 eV: top wins, min", 1 / max(iso["direct"]), 1.6, 0.03)
+        q("isotropic at 1.05 eV: top wins, max", 1 / min(iso["direct"]), 2.7, 0.03)
     qs = pd.read_csv(os.path.join(D, "inse_mass_sets.csv"))
     qq = qs[qs.model == "quantum injection"].pivot_table(index="case", columns="set", values="top_over_edge")
     q("InSe quantum, unpinned PL: top better by", 1 / qq.loc["unpinned", "PL"], 20, 0.03)
@@ -518,6 +531,8 @@ if qg is not None:
     q("InSe quantum, interlayer min top advantage", 1 / qq.loc["interlayer (measured)"].max(), 100, 0.03)
     q("InSe quantum, interlayer max top advantage", 1 / qq.loc["interlayer (measured)"].min(), 3.6e5, 0.05)
     q("InSe quantum, 0.8 eV min top advantage", 1 / qq.loc["phiB=0.8"].max(), 930, 0.05)
+    if "direct (measured)" in qq.index:
+        q("InSe quantum, direct min top advantage", 1 / qq.loc["direct (measured)"].max(), 8e3, 0.05)
     q("InSe quantum: every set favours top (max ratio, must be < 0.05)", qq.values.max(), 0.049, 0.03)
 qr = rd("quantum_robustness")
 if qr is not None:
@@ -567,11 +582,65 @@ cfp = os.path.join(D, "confinement_summary.csv")
 if os.path.exists(cfp):
     head("Sec. 3.5  Boltzmann factor of the subband shift vs median edge suppression (confinement_summary.csv)")
     cf = pd.read_csv(cfp); cf["f"] = cf.median_edge_QW / cf.boltz
-    hi = cf[cf.case.isin(["interlayer", "phiB0.8"])].f
-    q("factor at 0.52/0.8 eV, min (within 1-6)", hi.min(), 1.0, 0.05); q("factor at 0.52/0.8 eV, max", hi.max(), 6.1, 0.03)
+    fx = cf.assign(x=np.maximum(cf.f, 1 / cf.f)).groupby("case").x.max()  # "within a factor of X"
+    q("within factor at 0.52 eV", fx["interlayer"], 6.1, 0.03); q("within factor at 0.8 eV", fx["phiB0.8"], 3.0, 0.03)
+    if "direct" in fx:
+        q("within factor at 1.05 eV", fx["direct"], 2.2, 0.03)
+    else:
+        print("  (1.05 eV: edge_direct map not in data_v3/qmaps yet; confinement factor not checked)")
     lo = cf[cf.case == "unpinned"].f
     q("factor at 0.25 eV, min", lo.min(), 8.7, 0.05); q("factor at 0.25 eV, max", lo.max(), 45, 0.03)
     q("shift spread across maps (meV), < 1", 1000 * cf.groupby("m_c")["shift"].agg(lambda v: v.max() - v.min()).max(), 1.0, tol=-1.0)
+
+# ---------------------------------------------------------------- Sec. 3.6 density-gradient device check
+if os.path.exists(os.path.join(D, "dg_summary.csv")):
+    head("Sec. 3.6  density-gradient drift-diffusion and quantum injection on set maps (dg_summary.csv, dg_sets/retry)")
+    sm = pd.read_csv(os.path.join(D, "dg_summary.csv"))
+    _dd = pd.concat([pd.read_csv(os.path.join(D, n)) for n in ("dg_sets.csv", "dg_retry.csv") if os.path.exists(os.path.join(D, n))])
+    _ok = _dd[_dd.failed.fillna(0) == 0].drop_duplicates(["case", "set", "variant", "geom"])
+    q("density-gradient runs (dg_sets)", float(len(pd.read_csv(os.path.join(D, "dg_sets.csv")))), 80, tol=-0.5)
+    q("runs not converged after the rerun", float(80 - len(_ok)), 2, tol=-0.5)
+    import glob as _glob
+    _raw = {os.path.basename(p_): pd.read_csv(p_).Lambda_raw_V.min() for p_ in _glob.glob(os.path.join(D, "qmaps", "dg_*_*_*.csv"))}
+    q("most negative raw Lambda at a top contact (V)", -min(v for k, v in _raw.items() if "_top_" in k), 120, 0.03)
+    q("raw Lambda at the top contact, interlayer PL (V)", -_raw["dg_top_interlayer_PL.csv"], 18, 0.03)
+    q("most negative raw Lambda at an edge contact (V)", -min(v for k, v in _raw.items() if "_edge_" in k), 18, 0.03)
+    q("Lambda for p ~ exp(-Fy/V_T), 1 MV/cm, m=0.17, r=1 (V)", (1.054571817e-34 ** 2 * 1e8 ** 2) / (8 * 1.602176634e-19 * 0.17 * 9.1093837e-31 * 0.025852 ** 2), 0.84, 0.02)
+    _ms = pd.read_csv(os.path.join(D, "inse_mass_sets.csv")).replace({"set": {"calc+GWc": "calcGWc"}})
+    _g = sm.merge(_ms[_ms.model == "drift-diffusion"][["case", "set", "top_over_edge"]], on=["case", "set"])
+    q("classical set runs vs semiclassical InSe ratios, max deviation (< 0.02)", (_g.ratio_classical / _g.top_over_edge - 1).abs().max(), 0.017, tol=-0.003)
+    fe = sm.Redge_dg / sm.Redge_classical
+    q("density gradient raises edge R, min", fe.min(), 6.6, 0.02); q("density gradient raises edge R, max", fe.max(), 73, 0.02)
+    u = sm[(sm.case == "unpinned") & sm.set.isin(["PL", "ARPES", "calcGWc"])]
+    q("unpinned classical ratio, min (3 sets)", u.ratio_classical.min(), 2.1, 0.03); q("unpinned classical ratio, max", u.ratio_classical.max(), 9.3, 0.02)
+    q("unpinned DG ratio, min", u.ratio_dg.min(), 0.19, 0.03); q("unpinned DG ratio, max", u.ratio_dg.max(), 0.59, 0.02)
+    il = sm[sm.case == "interlayer (measured)"].set_index("set")
+    q("interlayer PL classical", il.loc["PL", "ratio_classical"], 1.4, 0.03); q("interlayer ARPES classical", il.loc["ARPES", "ratio_classical"], 0.62, 0.02)
+    q("interlayer PL DG", il.loc["PL", "ratio_dg"], 0.19, 0.03); q("interlayer ARPES DG", il.loc["ARPES", "ratio_dg"], 0.066, 0.02)
+    hi = sm[sm.case.isin(["phiB=0.8", "direct (measured)"])]; rr = (hi.ratio_dg / hi.ratio_classical).dropna()
+    q("top advantage shrinks at 0.8/1.05 eV, min", rr.min(), 1.5, 0.02); q("top advantage shrinks, max", rr.max(), 61, 0.02)
+    cv = sm.ratio_dg.dropna()
+    q("converged density-gradient cases", float(len(cv)), 14, tol=-0.5); q("max DG ratio (all favour top)", cv.max(), 0.59, 0.02)
+    nc = sm[sm.ratio_dg.isna()].sort_values("ratio_classical")
+    q("non-converged: classical top advantage, direct GW", 1 / nc.ratio_classical.iloc[0], 1e8, 0.3)
+    q("non-converged: classical top advantage, unpinned GW", 1 / nc.ratio_classical.iloc[1], 4, 0.02)
+    _gq = sm.merge(_ms[_ms.model == "quantum injection"][["case", "set", "top_over_edge"]], on=["case", "set"])
+    _gq["g"] = _gq.Q_classical / _gq.top_over_edge
+    ng = _gq[_gq.set != "GW"].g; gw = _gq[_gq.set == "GW"].g
+    q("set maps vs reused maps, quantum ratio, min", ng.min(), 0.65, 0.02); q("set maps vs reused maps, max (non-GW)", ng.max(), 1.3, 0.03)
+    q("set maps vs reused maps, GW min", gw.min(), 2.3, 0.03); q("set maps vs reused maps, GW max", gw.max(), 10, 0.04)
+    qq_ = (sm.Q_classical / sm.Q_dg).dropna()
+    q("DG potentials favour top more strongly, min", qq_.min(), 2.8, 0.02); q("DG potentials favour top more strongly, max", qq_.max(), 170, 0.02)
+    r3 = sm.ratio_dg_r3.dropna()
+    q("r=3 ratios at 0.52 eV, min", r3.min(), 4.8e-5, 0.02); q("r=3 ratios at 0.52 eV, max", r3.max(), 0.10, 0.03)
+    q("vdW-gap wall: max relative change of R_top (< 1e-4)", (sm.Rtop_dg_wall / sm.Rtop_dg - 1).abs().max(), 0.0, tol=-1e-4)
+    s2 = sm.dropna(subset=["Redge_dg_noclip"])
+    q("unclipped edge R / classical, min", (s2.Redge_dg_noclip / s2.Redge_classical).min(), 3.0, 0.02)
+    q("unclipped edge R / classical, max", (s2.Redge_dg_noclip / s2.Redge_classical).max(), 36, 0.02)
+    q("clipped edge R / classical at 0.52 eV, min", (s2.Redge_dg / s2.Redge_classical).min(), 17.6, 0.01)
+    q("clipped edge R / classical at 0.52 eV, max", (s2.Redge_dg / s2.Redge_classical).max(), 37, 0.02)
+    q("PL with unclipped edge: top/edge (within 13 %)", float(s2[s2.set == "PL"].eval("Rtop_dg / Redge_dg_noclip").iloc[0]), 1.13, 0.01)
+    q("limitations: set-map factor range, max", _gq.g.max(), 10, 0.04)
 
 # ---------------------------------------------------------------- revision batch rev15 (printed for the text)
 for name, idx in (("physics_sens", ["case", "variant"]), ("hybrid", ["case", "variant"])):

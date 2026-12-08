@@ -444,7 +444,7 @@ Case & $\phi_{Bp}$ (eV) & Bottom & Top & Edge & Bottom & Top & Edge \\
 
 \section{Semiclassical and quantum thresholds, and InSe mass sets}
 \label{sec:thr}
-Table~\ref{tab:thr} lists the mass ratio $m_\parallel/m_c$ at which edge and top contacts are equal, for each $c$-axis mass and barrier, from the drift-diffusion map (\texttt{data\_v3/mass\_phase\_fine.csv}, \texttt{mass\_gw.csv}, \texttt{mass\_heavy.csv}), from WKB injection on the exported band profiles and from the quantum calculation on the same profiles (\texttt{data\_v3/quantum\_grid\_metal\_fine.csv}; \texttt{data\_v3/threshold\_summary.csv}). The ratio is interpolated in $\log m_\parallel$; where no crossing lies on the grid ($m_\parallel=0.3$--5.35~$m_0$) the bound is given. The 1.05-eV case was not computed quantum mechanically. Table~\ref{tab:sets} gives the top/edge ratio for the four published InSe hole-mass sets, interpolated log-linearly on the same grids (\texttt{data\_v3/inse\_mass\_sets.csv}); for the drift-diffusion model it is the ratio of on-state resistances, for the two injection models the ratio of injected currents, edge over top.
+Table~\ref{tab:thr} lists the mass ratio $m_\parallel/m_c$ at which edge and top contacts are equal, for each $c$-axis mass and barrier, from the drift-diffusion map (\texttt{data\_v3/mass\_phase\_fine.csv}, \texttt{mass\_gw.csv}, \texttt{mass\_heavy.csv}), from WKB injection on the exported band profiles and from the quantum calculation on the same profiles (\texttt{data\_v3/quantum\_grid\_metal\_fine.csv}, and \texttt{quantum\_grid\_metal\_fine\_direct.csv} for 1.05~eV; \texttt{data\_v3/threshold\_summary.csv}). The ratio is interpolated in $\log m_\parallel$; where no crossing lies on the grid ($m_\parallel=0.3$--5.35~$m_0$) the bound is given. Table~\ref{tab:sets} gives the top/edge ratio for the four published InSe hole-mass sets, interpolated log-linearly on the same grids (\texttt{data\_v3/inse\_mass\_sets.csv}); for the drift-diffusion model it is the ratio of on-state resistances, for the two injection models the ratio of injected currents, edge over top.
 
 \begin{table}[!htbp]
 \centering
@@ -504,7 +504,36 @@ Variant & $m_\parallel=0.9$, $m_c=0.17~m_0$ & isotropic 0.17~$m_0$ \\
 \end{tabular}
 \end{table}
 
+\section{Density-gradient drift-diffusion}
+\label{sec:dg}
+The density-gradient model \cite{siancona} adds to the hole equations a quantum potential $\Lambda$ (in volts),
+\begin{equation}
+\Lambda\sqrt p=-\nabla\cdot\left(2\mathbf b\,\nabla\sqrt p\right),\qquad \mathbf b={\rm diag}(b_\parallel,b_c),\quad b_i=\frac{\hbar^2}{4rqm_i},
+\label{eq:dg}
+\end{equation}
+with the anisotropic masses of each run. For $r=1$ this is the Bohm potential of a pure state, exact when a single subband is occupied; $r=3$ is the coefficient of the thermal-equilibrium (Wigner) expansion. The non-negative part $\Lambda_+=\tfrac12\big(\Lambda+\sqrt{\Lambda^2+\delta^2}-\delta\big)$, $\delta=2$~meV, which vanishes at $\Lambda=0$, replaces $\psi$ by $\psi+\Lambda_+$ in the Scharfetter--Gummel hole flux, raises the hole barrier of the thermionic boundary condition and the hole band edge in the WKB integrals, and enters the hole quasi-Fermi level. Equation~(\ref{eq:dg}) is discretized with the box method of the carrier equations, with Robin conditions $2b_n\,\partial\sqrt p/\partial n=-W\sqrt p$ at the film surfaces, $W=\hbar^2\kappa/(2rqm_b)$ and $\kappa=\sqrt{2m_bqE_B}/\hbar$ for a barrier of height $E_B$ and mass $m_b$, so that $\partial\sqrt p/\partial n=-(m_n/m_b)\kappa\sqrt p$ (BenDaniel--Duke matching of the evanescent wave function; $m_n$ is the film mass normal to the surface). We use $E_B=4$~eV, $m_b=m_0$ at free surfaces and 3~eV, $0.5~m_0$ at the SiO$_2$ interface, and $\Lambda=0$ at the metal. The coefficients are ramped from zero to full strength at $V_G=-3$~V, with the nonlocal tunnelling updated after each step (a failed step restores the last converged solution and halves the increment), and the drain bias is then applied as in the classical runs.
+
+\paragraph{Why only $\Lambda\ge0$ enters transport.} In the depletion layer of a Schottky contact the hole density grows exponentially away from the metal and $\Lambda$ is negative; for a density $p\propto e^{-Fy/V_T}$ in a field $F$, Eq.~(\ref{eq:dg}) gives $\Lambda=-\hbar^2F^2/(8rqm V_T^2)$, which is $-0.84$~V at 1~MV/cm for $m=0.17~m_0$ and $r=1$. Under a top contact, where the field points along the light $c$ axis, $\Lambda$ reaches $-18$~V at the contact edge with the interlayer and the photoluminescence masses and $-1.2\times10^2$~V with direct pinning (\texttt{Lambda\_raw\_V} in the density-gradient maps), far beyond the validity of a gradient expansion ($|\Lambda|\gg kT$); at edge contacts it reaches $-18$~V. A negative $\Lambda$ lowers the barrier, which is how the density-gradient model describes tunnelling; the nonlocal WKB model already contains tunnelling, so admitting it would count it twice. With the negative part admitted, edge-contact runs converge, whereas top-contact runs do not; the edge results of this variant are given in Sec.~\ref{M-sec:dg}.
+
+\paragraph{Runs and convergence.} \texttt{run\_revision.py dg\_sets} simulates the four mass sets at the four barriers, for an edge and a 50-nm top contact, classically and with the density gradient ($r=1$), and adds at 0.52~eV the variants $r=3$, a van der Waals-gap wall at the top contact ($E_B=\Phi_{\rm vdW}$, $m_b=m_0$, in place of $\Lambda=0$) and, for edge contacts, the unclipped model (80 runs, \texttt{data\_v3/dg\_sets.csv}). Four density-gradient runs, all with $m_c=0.078~m_0$, failed at the first attempt; \texttt{run\_revision.py dg\_retry} repeated them with a fallback that restarts the ramp from the classical solution with smaller steps and a five times wider clip, then narrows the clip to 2~meV (the same final model), and with a relaxed final tunnelling update (\texttt{data\_v3/dg\_retry.csv}). Two converged; the unpinned top contact and the directly pinned edge contact with the GW masses did not. Both geometries' band-edge maps (\texttt{data\_v3/qmaps/\{classical,dg\}\_\{edge,top\}\_\{case\}\_\{set\}.csv}) feed the quantum injection calculation (\texttt{quantum\_sets.py}, \texttt{data\_v3/quantum\_sets.csv}), which uses the electrostatic band edge only, since it solves the Schr\"odinger equation itself. \texttt{dg\_analysis.py} produces Fig.~\ref{M-fig:dg} and Table~\ref{tab:dg}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Device-level check with the InSe hole-mass sets ($m_\parallel$, $m_c$ in $m_0$; $V_G=-3$~V, $V_D=0.05$~V, 50-nm top contact). $R^{\rm top}/R^{\rm edge}$ from classical (cl.) and density-gradient (DG) drift-diffusion; the factor by which the density gradient raises each resistance; and the quantum edge/top ratio of injected current on the classical and density-gradient band-edge maps. Values of the ratios below 1 favour top contacts; --: density-gradient run not converged.}
+\label{tab:dg}\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrrr}
+\toprule
+ & & \multicolumn{2}{c}{$R^{\rm top}/R^{\rm edge}$} & \multicolumn{2}{c}{$R_{\rm DG}/R_{\rm cl}$} & \multicolumn{2}{c}{quantum $J^{\rm edge}/J^{\rm top}$} \\
+Barrier & Mass set & cl. & DG & edge & top & cl. map & DG map \\
+\midrule
+\tabinput{si_tables/tab_dg.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
 \begin{thebibliography}{9}
+\bibitem{siancona} M.G.~Ancona and H.F.~Tiersten, \textit{Macroscopic physics of the silicon inversion layer}, Phys.\ Rev.\ B \textbf{35}, 7959 (1987), \doi{10.1103/PhysRevB.35.7959}.
 \bibitem{simott} N.F.~Mott and R.W.~Gurney, \textit{Electronic Processes in Ionic Crystals}, 2nd ed., Oxford (1940).
 \bibitem{sienglish} C.D.~English, G.~Shine, V.E.~Dorgan, K.C.~Saraswat and E.~Pop, \textit{Improved contacts to MoS$_2$ transistors by ultra-high vacuum metal deposition}, Nano Lett.\ \textbf{16}, 3824 (2016), \doi{10.1021/acs.nanolett.6b01309}.
 \bibitem{sichen} Y.-H.~Chen \textit{et al.}, \textit{Oxidized-monolayer tunneling barrier for strong Fermi-level depinning in layered InSe transistors}, npj 2D Mater.\ Appl.\ \textbf{3}, 49 (2019), \doi{10.1038/s41699-019-0133-3}.

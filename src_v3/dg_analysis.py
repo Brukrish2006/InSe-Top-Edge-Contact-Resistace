@@ -75,25 +75,37 @@ def summary():
     return out
 
 
+SHORT = {"PL": "PL", "ARPES": "ARPES", "calcGWc": "calc.\n+GW$_c$", "GW": "GW"}
+
+
 def figure(sm):
-    fig, axs = plt.subplots(1, 4, figsize=(7.0, 2.7), sharey=True)
+    fig, axs = plt.subplots(1, 4, figsize=(7.0, 2.55), sharey=True)
     x = np.arange(len(SETS))
-    spec = [("ratio_classical", "o", "white", "drift-diffusion, classical"), ("ratio_dg", "o", INK, "drift-diffusion, density gradient"),
-            ("Q_classical", "s", "white", "quantum injection, classical potential"), ("Q_dg", "s", BLUE, "quantum injection, density-gradient potential")]
+    spec = [("ratio_classical", "o", "white", INK, "drift-diffusion, classical"),
+            ("ratio_dg", "o", INK, INK, "drift-diffusion, density gradient"),
+            ("Q_classical", "s", "white", BLUE, "quantum injection, classical potential"),
+            ("Q_dg", "s", BLUE, BLUE, "quantum injection, density-gradient potential")]
     for ax, (case, key, title) in zip(axs, CASES):
         s = sm[sm.case == case].set_index("set").reindex(SETS)
-        for k, (col, mk, fc, lab) in enumerate(spec):
+        for k, (col, mk, fc, ec, lab) in enumerate(spec):
             if col in s:
-                ax.semilogy(x + (k - 1.5) * 0.12, s[col], mk, mfc=fc, mec=INK if fc != BLUE else BLUE, color=INK, ms=4.5, ls="none")
+                ax.semilogy(x + (k - 1.5) * 0.14, s[col], mk, mfc=fc, mec=ec, color=ec, ms=4.3, ls="none")
+        for i, sk in enumerate(SETS):  # density-gradient run that did not converge
+            if not np.isfinite(s.loc[sk, "ratio_dg"]) and np.isfinite(s.loc[sk, "ratio_classical"]):
+                ax.text(x[i] - 0.07, s.loc[sk, "ratio_classical"] * 6, "n.c.", fontsize=5.5, ha="center", color=INK)
         ax.axhline(1, color=GREY, lw=0.8)
-        ax.set_xticks(x); ax.set_xticklabels([SETLAB[k] for k in SETS], fontsize=5.6)
-        ax.set_title(title, fontsize=7.5, loc="left")
+        ax.set_xticks(x); ax.set_xticklabels([SHORT[k] for k in SETS], fontsize=6.3)
+        ax.set_xlim(-0.5, len(SETS) - 0.5)
+        ax.set_title(title, fontsize=7.3, loc="left")
         ax.grid(True, axis="y", color="#e4e4e0", lw=0.6)
-    axs[0].set_ylabel(r"$R^{\rm top}/R^{\rm edge}$  (injection: $J^{\rm edge}/J^{\rm top}$)", fontsize=7.5)
-    axs[0].text(-0.4, 1.5, "edge better", fontsize=6.5, color=INK); axs[0].text(-0.4, 0.45, "top better", fontsize=6.5, color=INK)
-    hs = [Line2D([], [], marker=mk, mfc=fc, mec=INK if fc != BLUE else BLUE, color=INK, ls="none", ms=5, label=lab) for _, mk, fc, lab in spec]
-    fig.legend(handles=hs, loc="lower center", ncol=4, fontsize=6.5, frameon=False, bbox_to_anchor=(0.5, -0.12))
-    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    axs[0].set_ylabel(r"$R^{\rm top}/R^{\rm edge}$ or $J^{\rm edge}/J^{\rm top}$", fontsize=7.5)
+    axs[0].set_ylim(3e-11, 60)
+    axs[2].text(3.45, 1.6, "edge better", fontsize=5.8, color=GREY, ha="right")
+    axs[2].text(3.45, 0.32, "top better", fontsize=5.8, color=GREY, ha="right", va="top")
+    hs = [Line2D([], [], marker=mk, mfc=fc, mec=ec, color=ec, ls="none", ms=5, label=lab) for _, mk, fc, ec, lab in spec]
+    fig.legend(handles=hs, loc="lower center", ncol=2, fontsize=6.5, frameon=False, bbox_to_anchor=(0.5, -0.04),
+               columnspacing=1.5)
+    fig.tight_layout(rect=(0, 0.13, 1, 1), w_pad=0.6)
     for ext in ("pdf", "png"):
         fig.savefig(os.path.join(F, f"fig22_dg.{ext}"), bbox_inches="tight")
     plt.close(fig)

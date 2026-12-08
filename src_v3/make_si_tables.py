@@ -194,10 +194,6 @@ for case in ("unpinned", "interlayer (measured)", "phiB=0.8", "direct (measured)
             for c_, k_ in (("thr_q", "q"), ("thr_wkb", "w")):
                 if col == c_ and np.isfinite(rr.get(f"{k_}_ratio_at_min", np.nan)):
                     return f"$<{0.3 / rr.m_c:.2g}$" if rr[f"{k_}_ratio_at_min"] < 1 else f"$>{5.35 / rr.m_c:.2g}$"
-            if col == "thr_wkb" and case == "direct (measured)":
-                return ""
-            if col == "thr_q" and case == "direct (measured)":
-                return ""
             if col == "thr_dd":
                 return f"$<{0.3 / rr.m_c:.2g}$" if rr.dd_ratio_at_min < 1 else f"$>{5.35 / rr.m_c:.2g}$"
             return "--"

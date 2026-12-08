@@ -39,3 +39,11 @@ phiB=0.8,PL,0.73,0.17,quantum injection,0.001098420967154473
 phiB=0.8,ARPES,0.95,0.17,quantum injection,0.0002577251421580298
 phiB=0.8,calc+GWc,0.9,0.078,quantum injection,6.056619603532836e-06
 phiB=0.8,GW,5.35,0.078,quantum injection,6.581145753934589e-09
+direct (measured),PL,0.73,0.17,WKB injection,0.014496477334615825
+direct (measured),ARPES,0.95,0.17,WKB injection,0.0031391984794190476
+direct (measured),calc+GWc,0.9,0.078,WKB injection,0.00010864224213968498
+direct (measured),GW,5.35,0.078,WKB injection,2.6057140109766015e-08
+direct (measured),PL,0.73,0.17,quantum injection,0.00012950435334207024
+direct (measured),ARPES,0.95,0.17,quantum injection,2.321356668096146e-05
+direct (measured),calc+GWc,0.9,0.078,quantum injection,4.0604057676802455e-07
+direct (measured),GW,5.35,0.078,quantum injection,7.075571517743668e-11
