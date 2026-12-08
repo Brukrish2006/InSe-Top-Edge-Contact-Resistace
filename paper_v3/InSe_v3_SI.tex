@@ -514,6 +514,24 @@ Variant & $m_\parallel=0.9$, $m_c=0.17~m_0$ & isotropic 0.17~$m_0$ \\
 \end{tabular}
 \end{table}
 
+\paragraph{Two-band dispersion and grid refinement.} \texttt{quantum\_nonpar.py} repeats the injection calculation on the same band-edge maps with the two-band masses $m(1+\varepsilon/E_g)$ of Sec.~\ref{M-sec:qmodel} ($\varepsilon=E-V$, $E_g=1.39$~eV, clipped at $0.1\,m$), applied to the in-plane mass only or to both masses, on the classical and density-gradient maps of each mass set (\texttt{data\_v3/quantum\_nonpar.csv}). In a barrier the in-plane form lightens the tunnelling mass deep in the gap, which favours edge injection; applied along $c$ as well, it also lightens tunnelling into the top contact. Table~\ref{tab:qnonpar} gives the results: the ratio changes by factors of 0.42 to 11 and never exceeds 0.066. The flat-band variant (\texttt{flat6}) takes the in-plane mass from the six-layer dispersion of Ref.~\cite{siceferino} (Sec.~\ref{M-sec:qmodel}; tabulated from $-2$ to 1~eV and clipped to 0.05--10~$m_0$) and keeps the $c$-axis mass of each set; since it fixes the in-plane mass, it is run on the photoluminescence ($m_c=0.17~m_0$) and calc.+GW$_c$ ($m_c=0.078~m_0$) maps only. Its ratios lie between $3.4\times10^{-4}$ and 0.052; at 0.25~eV it favours top contacts as much as or more than the parabolic mass does, and above 0.5~eV it raises edge injection by up to $10^5$ times, because the polynomial's complex roots decay almost independently of depth. The same script repeats four parabolic cases (interlayer and 0.8~eV; photoluminescence and GW masses; classical maps) on a 0.05~nm by 0.025~nm grid with 60 energies; the ratios change by factors of 0.99 to 1.7.
+
+\begin{table}[!htbp]
+\centering
+\caption{Quantum edge/top injection ratio with parabolic (par.) and two-band dispersion, in-plane only ($x$) or along both axes ($xy$), and with the flat six-layer in-plane band (flat; photoluminescence and calc.+GW$_c$ maps only), on the classical and density-gradient band-edge maps of each mass set ($m_\parallel$, $m_c$ in $m_0$). --: no density-gradient map (run not converged) or not computed.}
+\label{tab:qnonpar}\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrrr}
+\toprule
+ & & \multicolumn{4}{c}{classical map} & \multicolumn{4}{c}{density-gradient map} \\
+Barrier & Mass set & par. & $x$ & $xy$ & flat & par. & $x$ & $xy$ & flat \\
+\midrule
+\tabinput{si_tables/tab_qnonpar.tex}
+\bottomrule
+\end{tabular}}
+\end{table}
+
 \section{Density-gradient drift-diffusion}
 \label{sec:dg}
 The density-gradient model \cite{siancona} adds to the hole equations a quantum potential $\Lambda$ (in volts),
@@ -523,7 +541,7 @@ The density-gradient model \cite{siancona} adds to the hole equations a quantum 
 \end{equation}
 with the anisotropic masses of each run. For $r=1$ this is the Bohm potential of a pure state, exact when a single subband is occupied; $r=3$ is the coefficient of the thermal-equilibrium (Wigner) expansion. The non-negative part $\Lambda_+=\tfrac12\big(\Lambda+\sqrt{\Lambda^2+\delta^2}-\delta\big)$, $\delta=2$~meV, which vanishes at $\Lambda=0$, replaces $\psi$ by $\psi+\Lambda_+$ in the Scharfetter--Gummel hole flux, raises the hole barrier of the thermionic boundary condition and the hole band edge in the WKB integrals, and enters the hole quasi-Fermi level. Equation~(\ref{eq:dg}) is discretized with the box method of the carrier equations, with Robin conditions $2b_n\,\partial\sqrt p/\partial n=-W\sqrt p$ at the film surfaces, $W=\hbar^2\kappa/(2rqm_b)$ and $\kappa=\sqrt{2m_bqE_B}/\hbar$ for a barrier of height $E_B$ and mass $m_b$, so that $\partial\sqrt p/\partial n=-(m_n/m_b)\kappa\sqrt p$ (BenDaniel--Duke matching of the evanescent wave function; $m_n$ is the film mass normal to the surface). We use $E_B=4$~eV, $m_b=m_0$ at free surfaces and 3~eV, $0.5~m_0$ at the SiO$_2$ interface, and $\Lambda=0$ at the metal. The coefficients are ramped from zero to full strength at $V_G=-3$~V, with the nonlocal tunnelling updated after each step (a failed step restores the last converged solution and halves the increment), and the drain bias is then applied as in the classical runs.
 
-\paragraph{Why only $\Lambda\ge0$ enters transport.} In the depletion layer of a Schottky contact the hole density grows exponentially away from the metal and $\Lambda$ is negative; for a density $p\propto e^{-Fy/V_T}$ in a field $F$, Eq.~(\ref{eq:dg}) gives $\Lambda=-\hbar^2F^2/(8rqm V_T^2)$, which is $-0.84$~V at 1~MV/cm for $m=0.17~m_0$ and $r=1$. Under a top contact, where the field points along the light $c$ axis, $\Lambda$ reaches $-18$~V at the contact edge with the interlayer and the photoluminescence masses and $-1.2\times10^2$~V with direct pinning (\texttt{Lambda\_raw\_V} in the density-gradient maps), far beyond the validity of a gradient expansion ($|\Lambda|\gg kT$); at edge contacts it reaches $-18$~V. A negative $\Lambda$ lowers the barrier, which is how the density-gradient model describes tunnelling; the nonlocal WKB model already contains tunnelling, so admitting it would count it twice. With the negative part admitted, edge-contact runs converge, whereas top-contact runs do not; the edge results of this variant are given in Sec.~\ref{M-sec:dg}.
+\paragraph{Why only $\Lambda\ge0$ enters transport.} In the depletion layer of a Schottky contact the hole density grows exponentially away from the metal and $\Lambda$ is negative; for a density $p\propto e^{-Fy/V_T}$ in a field $F$, Eq.~(\ref{eq:dg}) gives $\Lambda=-\hbar^2F^2/(8rqm V_T^2)$, which is $-0.84$~V at 1~MV/cm for $m=0.17~m_0$ and $r=1$. Under a top contact, where the field points along the light $c$ axis, $\Lambda$ reaches $-18$~V at the contact edge with the interlayer and the photoluminescence masses and $-1.2\times10^2$~V with direct pinning (\texttt{Lambda\_raw\_V} in the density-gradient maps), far beyond the validity of a gradient expansion ($|\Lambda|\gg kT$); at edge contacts it reaches $-18$~V. A negative $\Lambda$ lowers the barrier, which is how the density-gradient model describes tunnelling; the nonlocal WKB model already contains tunnelling, so admitting it would count it twice. Section~\ref{sec:dgfloor} nevertheless admits the negative part step by step, to show that the ranking does not rest on the clip.
 
 \paragraph{Runs and convergence.} \texttt{run\_revision.py dg\_sets} simulates the four mass sets at the four barriers, for an edge and a 50-nm top contact, classically and with the density gradient ($r=1$), and adds at 0.52~eV the variants $r=3$, a van der Waals-gap wall at the top contact ($E_B=\Phi_{\rm vdW}$, $m_b=m_0$, in place of $\Lambda=0$) and, for edge contacts, the unclipped model (80 runs, \texttt{data\_v3/dg\_sets.csv}). Four density-gradient runs, all with $m_c=0.078~m_0$, failed at the first attempt; \texttt{run\_revision.py dg\_retry} repeated them with a fallback that restarts the ramp from the classical solution with smaller steps and a five times wider clip, then narrows the clip to 2~meV (the same final model), and with a relaxed final tunnelling update (\texttt{data\_v3/dg\_retry.csv}). Two converged; the unpinned top contact and the directly pinned edge contact with the GW masses did not. Both geometries' band-edge maps (\texttt{data\_v3/qmaps/\{classical,dg\}\_\{edge,top\}\_\{case\}\_\{set\}.csv}) feed the quantum injection calculation (\texttt{quantum\_sets.py}, \texttt{data\_v3/quantum\_sets.csv}), which uses the electrostatic band edge only, since it solves the Schr\"odinger equation itself. \texttt{dg\_analysis.py} produces Fig.~\ref{M-fig:dg} and Table~\ref{tab:dg}.
 
@@ -540,6 +558,32 @@ Barrier & Mass set & cl. & DG & edge & top & cl. map & DG map \\
 \tabinput{si_tables/tab_dg.tex}
 \bottomrule
 \end{tabular}
+\end{table}
+
+\subsection{Admitting the negative quantum potential}
+\label{sec:dgfloor}
+To test whether the ranking rests on the clip, $\Lambda_+$ is replaced by a smooth maximum of $\Lambda$ and $-F$,
+\begin{equation}
+\Lambda_F=\tfrac12\big(\Lambda+F+\sqrt{(\Lambda+F)^2+\delta^2}-\delta\big)-F,
+\end{equation}
+which equals $\Lambda_+$ for $F=0$ and approaches $\Lambda$ as the floor $F$ grows. \texttt{run\_revision.py dg\_floor} starts from the clipped solution at $V_G=-3$~V, $V_D=0.05$~V and raises $F$ through 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30 and 300~V (300~V admits all of $\Lambda$), for both geometries, the four mass sets and the unpinned and interlayer barriers (\texttt{data\_v3/dg\_floor.csv}). Each floor is reached by continuation from the previous one; if that fails, the run restarts from the classical solution with the floor fixed and ramps the density gradient on directly, the route by which unclipped edge contacts converge. A run stops at the first floor that neither route reaches.
+
+The resistance falls monotonically as the floor deepens in all 15 converged sequences, so a converged top contact at floor $F$ bounds the unclipped top contact from above. Edge contacts converge at every floor (except the unpinned calc.+GW$_c$ case at 300~V), and their resistance stops changing above about 0.3~V. Unpinned top contacts with the photoluminescence and ARPES masses also converge at every floor; with the interlayer, top contacts reach 0.03~V (0.01~V for GW), and the GW unpinned top contact does not converge even with the clip. \texttt{top\_unclip.py} repeats the photoluminescence top contact at 0.52~eV with continuation steps of a few per cent (\texttt{data\_v3/dg\_top\_unclip.csv}); it converges down to 0.11~V, where $R_{\rm tot}$ has fallen from 290 to 65~\ohmcm, and stops there. Throughout, the most negative raw $\Lambda$ ($-18$ to $-14$~V) sits at an edge of the top contact on the film surface, where the hole density changes fastest: a corner singularity of the gradient expansion, not a feature of the injection. Table~\ref{tab:dgfloor} lists the results. Wherever both geometries converge, top/edge changes by less than a factor of 1.5 from its clipped value and in no case approaches 1, and the bound for the unclipped model is at most 0.26.
+
+\begin{table}[!htbp]
+\centering
+\caption{Top/edge resistance ratio with the floor $F$ on $\Lambda$ (density gradient, $r=1$; $V_G=-3$~V, $V_D=0.05$~V; $m_\parallel$, $m_c$ in $m_0$), the deepest floor a top contact reaches, the resulting upper bound on the unclipped ratio (deepest top contact over unclipped edge contact; given where the top contact does not reach the edge contact's deepest floor), and the factor by which the deepest floor lowers the edge-contact resistance. --: not converged.}
+\label{tab:dgfloor}\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrrr}
+\toprule
+ & & \multicolumn{5}{c}{$R^{\rm top}/R^{\rm edge}$ at $F$ (V)} & top & unclipped & edge \\
+Barrier & Mass set & 0 & 0.01 & 0.03 & 0.3 & 300 & reaches (V) & bound & $R/R_{F=0}$ \\
+\midrule
+\tabinput{si_tables/tab_dgfloor.tex}
+\bottomrule
+\end{tabular}}
 \end{table}
 
 \begin{thebibliography}{9}

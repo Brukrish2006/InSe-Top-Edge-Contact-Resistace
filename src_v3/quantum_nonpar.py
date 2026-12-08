@@ -21,9 +21,10 @@ REFINE = dict(ax=0.05, ay=0.025, nE=60, lead="metal", V_lead=-1.0)
 def jobs(variants):
     out = []
     for v in variants:
-        maps = ("classical", "dg") if v.startswith("kane") else ("classical",)
-        cases = CASES if v.startswith("kane") else ("interlayer", "phiB0.8")
-        sets = SETS if v.startswith("kane") else ("PL", "GW")
+        maps = ("classical", "dg") if v.startswith(("kane", "flat")) else ("classical",)
+        cases = CASES if v.startswith(("kane", "flat")) else ("interlayer", "phiB0.8")
+        # flat6 sets the in-plane mass itself, so only the c-axis mass (0.17 or 0.078) distinguishes the sets
+        sets = ("PL", "calcGWc") if v.startswith("flat") else (SETS if v.startswith("kane") else ("PL", "GW"))
         out += [(v, mp, c, k) for mp in maps for c in cases for k in sets]
     return out
 
@@ -32,6 +33,8 @@ def job(a):
     v, mp, case, sk = a
     m_par, m_c = SETS[sk]
     kw = dict(REFINE) if v == "refine" else dict(KW, nonpar=v)
+    if v == "flat6":
+        m_par = 1.0  # placeholder: the in-plane film mass is set by the six-layer dispersion
     r = {}
     for kind in ("edge", "top"):
         fn = os.path.join(QD, f"{mp}_{kind}_{case}_{sk}.csv")

@@ -55,6 +55,8 @@ def summary():
             fl = fl[fl["failed"].fillna(0) == 0]
         fl = fl.drop_duplicates(["case", "set", "geom", "floor"], keep="last")
     qn = pd.read_csv(qp) if os.path.exists(qp) else None
+    tp = os.path.join(D, "dg_top_unclip.csv")
+    tu = pd.read_csv(tp) if os.path.exists(tp) else None
     rows = []
     for case, key, _ in CASES:
         for sk in SETS:
@@ -92,11 +94,21 @@ def summary():
                             r["floor_max_edge"] = float(e.index.max()); r["Redge_floor_deep"] = float(e.loc[e.index.max()])
                         if len(t_):
                             r["floor_max_top"] = float(t_.index.max()); r["Rtop_floor_deep"] = float(t_.loc[t_.index.max()])
+                        if tu is not None and key == "interlayer":  # finer floor steps (top_unclip.py) reach deeper
+                            z = tu[(tu.set == sk) & (tu.strategy == "bias")]
+                            if len(z) and z.floor_V.max() > r.get("floor_max_top", -1):
+                                zz = z.loc[z.floor_V.idxmax()]
+                                r["floor_max_top"] = float(zz.floor_V); r["Rtop_floor_deep"] = float(zz.R_tot)
+                                r["Rtop_fine_route"] = 1.0
+                        if len(e) and len(t_) and r["floor_max_top"] < e.index.max():
+                            # R falls monotonically as the floor deepens, so the deepest converged top contact bounds
+                            # the unclipped one from above: an upper bound on the unclipped top/edge ratio
+                            r["ratio_bound_unclipped"] = r["Rtop_floor_deep"] / r["Redge_floor_deep"]
             # non-parabolic (two-band) quantum injection and grid refinement (quantum_nonpar.csv)
             if qn is not None:
-                for var in ("kane_x", "kane_xy", "refine"):
+                for var in ("kane_x", "kane_xy", "refine", "flat6"):
                     for mp in ("classical", "dg"):
-                        z = qn[(qn.variant == var) & (qn.map == mp) & (qn.case == key) & (qn.set == sk)]
+                        z = qn[(qn.variant == var) & (qn["map"] == mp) & (qn.case == key) & (qn.set == sk)]
                         if len(z):
                             r[f"Q_{mp}_{var}"] = float(z.J_edge_q.iloc[-1] / z.J_top_q.iloc[-1])
             rows.append(r)
@@ -109,10 +121,10 @@ def summary():
         fnum = 1.0
     out["f_num_quantum"] = fnum
     for mp in ("classical", "dg"):
-        cols = [c for c in (f"Q_{mp}", f"Q_{mp}_kane_x", f"Q_{mp}_kane_xy") if c in out]
+        cols = [c for c in (f"Q_{mp}", f"Q_{mp}_kane_x", f"Q_{mp}_kane_xy", f"Q_{mp}_flat6") if c in out]
         out[f"Q_{mp}_lo"] = out[cols].min(axis=1) / fnum
         out[f"Q_{mp}_hi"] = out[cols].max(axis=1) * fnum
-    cols = [c for c in ("ratio_dg", "ratio_dg_r3", "ratio_floor_min", "ratio_floor_max") if c in out]
+    cols = [c for c in ("ratio_dg", "ratio_dg_r3", "ratio_floor_min", "ratio_floor_max", "ratio_bound_unclipped") if c in out]
     out["ratio_dg_lo"] = out[cols].min(axis=1)
     out["ratio_dg_hi"] = out[cols].max(axis=1)
     out.to_csv(os.path.join(D, "dg_summary.csv"), index=False)
@@ -181,13 +193,65 @@ def table(sm):
     print("wrote tab_dg")
 
 
+def table_floor(sm):
+    """Supplementary table: top/edge ratio with the floor on Lambda raised step by step."""
+    fp = os.path.join(D, "dg_floor.csv")
+    if not os.path.exists(fp):
+        return
+    fl = pd.read_csv(fp)
+    fl = fl[fl["failed"].fillna(0) == 0].drop_duplicates(["case", "set", "geom", "floor"], keep="last")
+    P = fl.pivot_table(index=["case", "set", "floor"], columns="geom", values="R_tot")
+    cols = (0.0, 0.01, 0.03, 0.3, 300.0)
+    rows = []
+    for case, key, title in CASES[:2]:
+        for i, sk in enumerate(SETS):
+            r = sm[(sm.case == case) & (sm.set == sk)].iloc[0]
+            vals = []
+            for fv in cols:
+                try:
+                    z = P.loc[(case, sk, fv)]
+                    vals.append(fmt(z["top50"] / z["edge"]))
+                except KeyError:
+                    vals.append("--")
+            try:
+                e = P.loc[(case, sk)]["edge"].dropna()
+                fe = fmt(e.iloc[-1] / e.iloc[0])
+            except KeyError:
+                fe = "--"
+            ft = r.get("floor_max_top")
+            ft = "--" if not np.isfinite(ft) else (f"{ft:g}" if ft >= 1 else f"{ft:.2g}")
+            nm = SETLAB[sk].replace("\n", " ")
+            rows.append(f"{title.replace(' eV', '~eV') if i == 0 else ''} & {nm} & " + " & ".join(vals) +
+                        f" & {ft} & {fmt(r.get('ratio_bound_unclipped'))} & {fe} " + r"\\")
+        rows.append(r"\addlinespace")
+    with open(os.path.join(T, "tab_dgfloor.tex"), "w") as fh:
+        fh.write("\n".join(rows[:-1]) + "\n")
+    print("wrote tab_dgfloor")
+
+
+def table_nonpar(sm):
+    """Supplementary table: quantum edge/top injection ratio, parabolic and two-band dispersion."""
+    rows = []
+    for case, key, title in CASES:
+        for i, sk in enumerate(SETS):
+            r = sm[(sm.case == case) & (sm.set == sk)].iloc[0]
+            nm = SETLAB[sk].replace("\n", " ")
+            v = [fmt(r.get(c)) for c in ("Q_classical", "Q_classical_kane_x", "Q_classical_kane_xy", "Q_classical_flat6",
+                                         "Q_dg", "Q_dg_kane_x", "Q_dg_kane_xy", "Q_dg_flat6")]
+            rows.append(f"{title.replace(' eV', '~eV') if i == 0 else ''} & {nm} & " + " & ".join(v) + r" \\")
+        rows.append(r"\addlinespace")
+    with open(os.path.join(T, "tab_qnonpar.tex"), "w") as fh:
+        fh.write("\n".join(rows[:-1]) + "\n")
+    print("wrote tab_qnonpar")
+
+
 if __name__ == "__main__":
     sm = summary()
     pd.set_option("display.width", 220)
     cols = [c for c in ("case", "set", "ratio_classical", "ratio_dg", "ratio_dg_r3", "ratio_dg_wall", "Q_classical", "Q_dg", "W_classical", "W_dg") if c in sm]
     sm = sm.assign(edge_noclip_over_classical=sm.Redge_dg_noclip / sm.Redge_classical)
     cols += ["edge_noclip_over_classical"]
-    for c in ("floor_max_both", "ratio_floor_deep", "ratio_floor_min", "ratio_floor_max", "floor_max_edge", "floor_max_top",
+    for c in ("ratio_bound_unclipped", "floor_max_both", "ratio_floor_deep", "ratio_floor_min", "ratio_floor_max", "floor_max_edge", "floor_max_top",
               "Q_classical_kane_x", "Q_classical_kane_xy", "Q_dg_kane_x", "Q_dg_kane_xy", "Q_classical_refine"):
         if c in sm:
             cols.append(c)
@@ -196,3 +260,5 @@ if __name__ == "__main__":
     print("DG raises edge R by", sm2.fe.min(), "-", sm2.fe.max(), "; top R by", sm2.ft.min(), "-", sm2.ft.max())
     figure(sm)
     table(sm)
+    table_floor(sm)
+    table_nonpar(sm)

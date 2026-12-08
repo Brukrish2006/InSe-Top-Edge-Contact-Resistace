@@ -635,12 +635,83 @@ if os.path.exists(os.path.join(D, "dg_summary.csv")):
     q("r=3 ratios at 0.52 eV, min", r3.min(), 4.8e-5, 0.02); q("r=3 ratios at 0.52 eV, max", r3.max(), 0.10, 0.03)
     q("vdW-gap wall: max relative change of R_top (< 1e-4)", (sm.Rtop_dg_wall / sm.Rtop_dg - 1).abs().max(), 0.0, tol=-1e-4)
     s2 = sm.dropna(subset=["Redge_dg_noclip"])
-    q("unclipped edge R / classical, min", (s2.Redge_dg_noclip / s2.Redge_classical).min(), 3.0, 0.02)
-    q("unclipped edge R / classical, max", (s2.Redge_dg_noclip / s2.Redge_classical).max(), 36, 0.02)
-    q("clipped edge R / classical at 0.52 eV, min", (s2.Redge_dg / s2.Redge_classical).min(), 17.6, 0.01)
-    q("clipped edge R / classical at 0.52 eV, max", (s2.Redge_dg / s2.Redge_classical).max(), 37, 0.02)
     q("PL with unclipped edge: top/edge (within 13 %)", float(s2[s2.set == "PL"].eval("Rtop_dg / Redge_dg_noclip").iloc[0]), 1.13, 0.01)
     q("limitations: set-map factor range, max", _gq.g.max(), 10, 0.04)
+
+# ---------------------------------------------------------------- Sec. 3.6 floor on Lambda and two-band quantum injection
+if os.path.exists(os.path.join(D, "dg_floor.csv")):
+    head("Sec. 3.6  floor continuation on Lambda (dg_floor.csv) and two-band / refined quantum injection (quantum_nonpar.csv)")
+    _fl = pd.read_csv(os.path.join(D, "dg_floor.csv"))
+    _fo = _fl[_fl.failed.fillna(0) == 0].drop_duplicates(["case", "set", "geom", "floor"], keep="last").sort_values("floor")
+    _mono = [np.all(np.diff(z.R_tot.values) <= 1e-3 * z.R_tot.values[:-1]) for _, z in _fo.groupby(["case", "set", "geom"])]
+    q("converged floor sequences", float(len(_mono)), 15, tol=-0.5)
+    q("sequences with R not monotonically falling", float(len(_mono) - sum(_mono)), 0, tol=-0.5)
+    _P = _fo.pivot_table(index=["case", "set", "floor"], columns="geom", values="R_tot")
+    _rt = (_P.top50 / _P.edge)
+
+    def _r(case, sk, fv):
+        return float(_rt.loc[(case, sk, fv)])
+    for sk, a, b in (("PL", 0.59, 0.41), ("ARPES", 0.39, 0.26)):
+        q(f"unpinned {sk}: top/edge clipped", _r("unpinned", sk, 0.0), a, 0.02)
+        q(f"unpinned {sk}: top/edge unclipped (300 V)", _r("unpinned", sk, 300.0), b, 0.02)
+    IL = "interlayer (measured)"
+    for sk, fv, a, b in (("PL", 0.03, 0.19, 0.21), ("ARPES", 0.03, 0.066, 0.077), ("calcGWc", 0.03, 0.075, 0.093), ("GW", 0.01, 4.7e-4, 4.1e-4)):
+        q(f"interlayer {sk}: top/edge clipped", _r(IL, sk, 0.0), a, 0.02)
+        q(f"interlayer {sk}: top/edge at deepest top floor {fv} V", _r(IL, sk, fv), b, 0.02)
+        q(f"interlayer {sk}: deepest top floor (V)", float(_P.loc[(IL, sk)].top50.dropna().index.max()), fv, tol=-1e-9)
+    for sk, b in (("PL", 0.26), ("ARPES", 0.24), ("calcGWc", 0.23), ("GW", 4.1e-4)):
+        q(f"interlayer {sk}: upper bound on unclipped top/edge", float(sm[(sm.case == IL) & (sm.set == sk)].ratio_bound_unclipped.iloc[0]), b, 0.02)
+    _both = _rt.dropna()
+    _cl = _both.groupby(level=[0, 1]).transform(lambda z: z.iloc[0])
+    _fac = np.exp(np.abs(np.log(_both / _cl)))
+    q("matched floors: max change of top/edge from clipped (< 1.5)", float(_fac.max()), 1.5, tol=-0.02)
+    q("bars: largest unclipped bound", float(sm.ratio_bound_unclipped.max()), 0.26, 0.02)
+    _tu = rd("dg_top_unclip")
+    if _tu is not None:
+        q("fine steps: PL top contact reaches floor (V)", float(_tu.floor_V.max()), 0.11, 0.02)
+        q("fine steps: R_tot clipped (ohm cm)", float(_tu.loc[_tu.floor_V.idxmin()].R_tot), 290, 0.01)
+        q("fine steps: R_tot at deepest floor (ohm cm)", float(_tu.loc[_tu.floor_V.idxmax()].R_tot), 65, 0.01)
+        _ed = float(_P.loc[(IL, "PL", 300.0)].edge)
+        q("fine steps: top R / unclipped edge R (a quarter)", float(_tu.loc[_tu.floor_V.idxmax()].R_tot) / _ed, 0.25, 0.06)
+        q("raw Lambda min, most negative (V)", float(_tu.Lambda_raw_min_V.min()), -18, 0.02)
+        q("raw Lambda min, least negative (V)", float(_tu.Lambda_raw_min_V.max()), -14, 0.02)
+        q("raw Lambda min on the film surface (y = 0-0.1 nm), all floors", float((_tu.y_nm <= 0.1).mean()), 1.0, tol=-1e-9)
+if os.path.exists(os.path.join(D, "quantum_nonpar.csv")):
+    _qn = pd.read_csv(os.path.join(D, "quantum_nonpar.csv"))
+    _q0 = pd.read_csv(os.path.join(D, "quantum_sets.csv"))
+    _q0 = _q0[_q0.variant.isin(["classical", "dg"])].rename(columns={"variant": "map", "J_edge_q": "Je0", "J_top_q": "Jt0"})
+    _m = _qn.merge(_q0[["map", "case", "set", "Je0", "Jt0"]], on=["map", "case", "set"], how="left")
+    _m["Q"] = _m.J_edge_q / _m.J_top_q; _m["f"] = _m.Q / (_m.Je0 / _m.Jt0)
+    _k = _m[_m.variant.str.startswith("kane")]
+    q("two-band quantum jobs", float(len(_k)), 60, tol=-0.5)
+    q("two-band: factor on edge/top ratio, min", _k.f.min(), 0.42, 0.02)
+    q("two-band: factor on edge/top ratio, max", _k.f.max(), 11, 0.03)
+    q("two-band: largest edge/top injection ratio", _k.Q.max(), 0.066, 0.02)
+    q("two-band: top injects at least (times)", 1 / _k.Q.max(), 15, 0.03)
+    _rf = _m[_m.variant == "refine"].f
+    q("refined grid: factor, min", _rf.min(), 0.99, 0.01); q("refined grid: factor, max", _rf.max(), 1.7, 0.02)
+    _fb = _m[_m.variant == "flat6"]
+    q("flat-band quantum jobs", float(len(_fb)), 16, tol=-0.5)
+    q("flat band: largest edge/top injection ratio", _fb.Q.max(), 0.052, 0.02)
+    q("flat band: top injects at least (times)", 1 / _fb.Q.max(), 19, 0.03)
+    q("flat band: smallest edge/top ratio", _fb.Q.min(), 3.4e-4, 0.02)
+    q("flat band: factor on ratio, min", _fb.f.min(), 0.095, 0.02)
+    q("flat band: factor on ratio, max", _fb.f.max(), 8e4, 0.03)
+    q("flat band: edge injection raised by up to", (_fb.J_edge_q / _fb.Je0).max(), 1.3e5, 0.05)
+    import quantum_check as _qc
+    _A = _qc.CEF6
+    _kk = np.linspace(0, 0.4, 40001); _ev = sum(a * _kk ** (2 * (i + 1)) for i, a in enumerate(_A)); _Et = _ev.max()
+    q("six-layer band: sombrero depth (meV)", 1e3 * (_Et - 0.0), 1.9, 0.02)
+    _imk = []
+    for _e in np.linspace(-1.0, -0.05, 40):
+        _u = np.roots([_A[3], _A[2], _A[1], _A[0], -(_Et - _e)]).astype(complex); _kr = np.sqrt(_u); _kr = np.concatenate([_kr, -_kr])
+        _imk.append(_kr[_kr.imag > 1e-9].imag.min())
+    q("six-layer band: Im k min, 0.05-1 eV (1/A)", min(_imk), 0.12, 0.03); q("six-layer band: Im k max (1/A)", max(_imk), 0.14, 0.03)
+    _te, _tm = _qc.flatband_mass_table()
+    q("six-layer band: tunnelling mass at 0.05 eV", float(np.interp(-0.05, _te, _tm)), 1.2, 0.04)
+    q("six-layer band: tunnelling mass at 1 eV", float(np.interp(-1.0, _te, _tm)), 0.08, 0.05)
+    q("six-layer band: mass at 20 meV", float(np.interp(0.02, _te, _tm)), 8, 0.02)
+    q("six-layer band: mass at 80 meV", float(np.interp(0.08, _te, _tm)), 4, 0.06)
 
 # ---------------------------------------------------------------- revision batch rev15 (printed for the text)
 for name, idx in (("physics_sens", ["case", "variant"]), ("hybrid", ["case", "variant"])):

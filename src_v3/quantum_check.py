@@ -152,6 +152,42 @@ def cap_ramp(n, a, length, emax):
     return emax * np.clip((u - (u[-1] - length)) / length, 0, 1) ** 2
 
 
+# Six-layer InSe topmost valence subband, in-plane (Ceferino et al., PRB 101, 245432 (2020), Table I, L = 6):
+# electron energy eps_v(k) = A2 k^2 + A4 k^4 + A6 k^6 + A8 k^8 (eV, k in 1/Angstrom); inverted (sombrero) near Gamma.
+CEF6 = (0.487, -34.556, 368.254, -1745.505)
+_H2M = 3.80998  # hbar^2 / (2 m0) in eV Angstrom^2
+
+
+def flatband_mass_table(A=CEF6, e_lo=-2.0, e_hi=1.0, n=1201, m_min=0.05, m_max=10.0):
+    """Energy-dependent in-plane hole mass (units of m0) versus local hole kinetic energy eps (eV) for the
+    polynomial dispersion A. eps > 0: m = hbar^2 k^2 / (2 eps) on the outer real branch. eps < 0 (in a barrier):
+    m = hbar^2 (Im k)^2 / (2 |eps|) for the slowest-decaying complex root, i.e. the decay of the evanescent wave
+    only; its in-plane oscillation (Re k) is dropped, which ignores the momentum mismatch and so favours edge
+    injection, as does the light mass of the polynomial's complex roots deep in the gap."""
+    kk = np.linspace(0.0, 0.8, 80001)
+    ev = sum(a * kk ** (2 * (i + 1)) for i, a in enumerate(A))
+    i0 = int(np.argmax(ev[:40000]))
+    Etop = ev[i0]
+    eps = np.linspace(e_lo, e_hi, n)
+    m = np.empty(n)
+    out_k, out_e = kk[i0:], Etop - ev[i0:]  # outer branch, hole energy increasing with k
+    good = np.r_[True, np.diff(out_e) > 0]
+    out_k, out_e = out_k[good], out_e[good]
+    for j, e in enumerate(eps):
+        if e > 1e-4:
+            k = np.interp(e, out_e, out_k)
+            m[j] = _H2M * k * k / e
+        elif e < -1e-4:
+            u = np.roots([A[3], A[2], A[1], A[0], -(Etop - e)]).astype(complex)
+            kr = np.sqrt(u)
+            kr = np.concatenate([kr, -kr])
+            kr = kr[kr.imag > 1e-9]
+            m[j] = _H2M * kr.imag.min() ** 2 / abs(e)
+        else:
+            m[j] = m_max
+    return eps, np.clip(m, m_min, m_max)
+
+
 def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.002, V_lead=-0.5, m_lead=None,
                     d_gap=0.3, phi_gap=2.0, buf=1.0, x_after=40.0, cap_len=25.0, cap_max=0.05, nE=36, do_wkb=True,
                     lead="matched", edge_cover=None, nonpar=None, Eg_np=1.39, np_floor=0.1):
@@ -224,9 +260,15 @@ def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.0
     Vflat = V.ravel().real
     film = etas > 0  # film sites: only they carry scattering or the far-end absorber
 
+    if nonpar == "flat6":
+        _te, _tm = flatband_mass_table()
+
     def H_at(E):
         if nonpar is None:
             return H
+        if nonpar == "flat6":  # in-plane mass from the six-layer dispersion; c-axis mass unchanged
+            mxE = np.where(film, np.interp(E - V.real, _te, _tm), mx)
+            return build_H(V, mxE, my, ax, ay)[0]
         f = np.clip(1.0 + (E - V.real) / Eg_np, np_floor, None)
         mxE = np.where(film, mx * f, mx)
         myE = np.where(film, my * f, my) if nonpar == "kane_xy" else my
