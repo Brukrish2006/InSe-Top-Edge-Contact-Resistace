@@ -54,6 +54,23 @@ def run_dev(spec):
                 tag = dict(tag, dg_route=dv.dg_route)
             if "V" in st:
                 dv.set_bias(st["V"])
+            if "floor" in st:  # raise the floor on Lambda: continuation, else a restart from the classical solution
+                good = dv._snapshot()
+                F0 = float(m.ds.get_parameter(device=dv.name, name="dg_floor"))
+                try:
+                    dv.lower_floor(st["floor"])
+                    dv._tunnel_final()
+                    route = "continuation"
+                except Exception as e1:
+                    try:
+                        dv.dg_at_floor(st["floor"])
+                        route = "restart"
+                    except Exception as e2:
+                        print("FLOOR FAIL", spec["out"], kind, tag, st["floor"], str(e2)[:160], flush=True)
+                        rows.append(dict(tag, geom=s.lab(kind, spec["Lc"]), Phi_M=spec["Phi"], failed=1,
+                                         err=f"{str(e1)[:50]} | {str(e2)[:60]}", floor=st["floor"]))
+                        break  # deeper floors are harder still; the floors reached are kept
+                st = dict(st, tag=dict(st.get("tag", {}), floor_route=route))
             if "heat_step" in st:
                 arr = dv.heat_step(st["heat_step"])
                 rows += [dict(tag, geom=s.lab(kind, spec["Lc"]), Phi_M=spec["Phi"], t=a, Tmax=b, P_el=c_, P_out=d_)
@@ -939,6 +956,30 @@ def tasks_dg_sets():
     return T
 
 
+FLOORS = (0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 300.0)
+
+
+def tasks_dg_floor():
+    """Continuation from the clipped density gradient (Lambda >= 0 in transport) towards the unclipped model:
+    the floor on Lambda is lowered step by step, for edge and 50-nm top contacts, the four InSe mass sets and the
+    unpinned and interlayer barriers (DG_FLOOR_CASES). A floor of 300 V admits all of Lambda (its raw minimum
+    is about -18 V with the interlayer). Each converged floor is one row; a failure ends that run."""
+    keys = os.environ.get("DG_FLOOR_CASES", "interlayer,unpinned").split(",")
+    T = []
+    for case, key, Phi, P0 in _set_cases():
+        if key not in keys:
+            continue
+        for sk, (m_par, m_c) in INSE_SETS.items():
+            for kind in GEOMS:
+                P = _tensor(dict(P0, thermal=False, dg=True, dg_r=1.0), m_par, m_c=m_c, disp="kane", obl=True)
+                steps = [{"VG": -3.0, "save": False}, {"V": 0.05, "tag": {"floor": 0.0}}]
+                steps += [{"floor": f, "tag": {"floor": f}} for f in FLOORS]
+                sp = _spec("dg_floor", kind, Phi, P, dict(case=case, set=sk, m_par=m_par, m_c=m_c, variant="dg_floor"), steps)
+                sp["vg_step"] = 0.1
+                T.append(sp)
+    return T
+
+
 def tasks_dg_retry():
     """Rerun of the dg_sets runs that did not converge, with the fallback route of Device.enable_dg and the
     relaxed final tunnelling update. DG_RETRY lists variant:kind:key:set (default: the four failures of the
@@ -954,7 +995,7 @@ def tasks_dg_retry():
     return T
 
 
-STUDIES = {"dg_retry": tasks_dg_retry, "dg_sets": tasks_dg_sets, "uq_gated": tasks_uq_gated, "gase_phase": tasks_gase_phase, "qmaps": tasks_qmaps, "hybrid_tedge": tasks_hybrid_tedge, "deylgat_cond": tasks_deylgat_cond, "bottom_lowbar": tasks_bottom_lowbar, "mass_heavy": tasks_mass_heavy, "bottom_retry": tasks_bottom_retry, "bottom": tasks_bottom, "mass_gw": tasks_mass_gw, "image_aniso": tasks_image_aniso, "image_force": tasks_image_force, "hybrid_overlap": tasks_hybrid_overlap, "thermal_lit": tasks_thermal_lit, "mesh_convergence": tasks_mesh_convergence,
+STUDIES = {"dg_floor": tasks_dg_floor, "dg_retry": tasks_dg_retry, "dg_sets": tasks_dg_sets, "uq_gated": tasks_uq_gated, "gase_phase": tasks_gase_phase, "qmaps": tasks_qmaps, "hybrid_tedge": tasks_hybrid_tedge, "deylgat_cond": tasks_deylgat_cond, "bottom_lowbar": tasks_bottom_lowbar, "mass_heavy": tasks_mass_heavy, "bottom_retry": tasks_bottom_retry, "bottom": tasks_bottom, "mass_gw": tasks_mass_gw, "image_aniso": tasks_image_aniso, "image_force": tasks_image_force, "hybrid_overlap": tasks_hybrid_overlap, "thermal_lit": tasks_thermal_lit, "mesh_convergence": tasks_mesh_convergence,
            "thickness_lit": tasks_thickness_lit, "inse_electron": tasks_inse_electron,
            "chen2019": tasks_chen2019, "chen2019_300K": tasks_chen2019_300K,
            "chen2019_mu": tasks_chen2019_mu,

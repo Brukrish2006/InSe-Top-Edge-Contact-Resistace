@@ -154,10 +154,14 @@ def cap_ramp(n, a, length, emax):
 
 def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.002, V_lead=-0.5, m_lead=None,
                     d_gap=0.3, phi_gap=2.0, buf=1.0, x_after=40.0, cap_len=25.0, cap_max=0.05, nE=36, do_wkb=True,
-                    lead="matched", edge_cover=None):
+                    lead="matched", edge_cover=None, nonpar=None, Eg_np=1.39, np_floor=0.1):
     """lead="matched": reservoir with the film's own mass tensor (no mass step at the contact);
     lead="metal": isotropic metal-like reservoir (mass m_lead, default 1.0 m0, potential V_lead) for both
-    geometries, so the mass steps at the metal/film (edge) and gap/film (top) interfaces are physical."""
+    geometries, so the mass steps at the metal/film (edge) and gap/film (top) interfaces are physical.
+    nonpar: None (parabolic), "kane_x" or "kane_xy": two-band (Kane) energy-dependent mass in the film,
+    m(eps) = m (1 + eps/Eg_np) with eps = E - V the local hole kinetic energy (negative in barriers), clipped at
+    np_floor*m, applied to the in-plane mass only (kane_x) or to both masses (kane_xy). In a barrier this gives the
+    two-band decay kappa^2 = 2 m U (1 - U/Eg) / hbar^2, which lightens tunnelling deep in the gap."""
     if lead == "metal" and m_lead is None:
         m_lead = 1.0
     """Quantum (QTBM) and WKB injected current, in common arbitrary units, of one contact on a hole-barrier map.
@@ -218,6 +222,15 @@ def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.0
     else:
         c2 = np.zeros(V.shape); c2[:, nb + ng:] = cap_ramp(V.shape[0], ax, cap_len, cap_max)[:, None]; cap = c2.ravel()
     Vflat = V.ravel().real
+    film = etas > 0  # film sites: only they carry scattering or the far-end absorber
+
+    def H_at(E):
+        if nonpar is None:
+            return H
+        f = np.clip(1.0 + (E - V.real) / Eg_np, np_floor, None)
+        mxE = np.where(film, mx * f, mx)
+        myE = np.where(film, my * f, my) if nonpar == "kane_xy" else my
+        return build_H(V, mxE, myE, ax, ay)[0]
 
     def eta_sites(E):  # scattering only where holes are classically allowed, plus the far-end absorber
         return np.where(semi & (Vflat < E), eta, 0.0) + cap
@@ -226,7 +239,7 @@ def contact_current(kind, x, y, Ev, m_par, m_c, Lc=50.0, ax=0.2, ay=0.1, eta=0.0
     dE = Es[1] - Es[0]
     Jq = 0.0
     for E in Es:
-        A = solve_energy(E, H, eta_sites, bnodes, eps_n, chi, t_l)
+        A = solve_energy(E, H_at(E), eta_sites, bnodes, eps_n, chi, t_l)
         if len(A):
             Jq += (np.sum(A) if lead == "metal" else np.mean(A)) * math.exp(-E / KT) * dE
     Jw = None

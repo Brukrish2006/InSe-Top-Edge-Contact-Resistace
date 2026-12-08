@@ -48,6 +48,13 @@ def summary():
     d = d.drop_duplicates(["case", "set", "variant", "geom"], keep="last")
     R = d.pivot_table(index=["case", "set", "variant"], columns="geom", values="R_tot")
     q = pd.read_csv(os.path.join(D, "quantum_sets.csv")) if os.path.exists(os.path.join(D, "quantum_sets.csv")) else None
+    fp, qp = os.path.join(D, "dg_floor.csv"), os.path.join(D, "quantum_nonpar.csv")
+    fl = pd.read_csv(fp) if os.path.exists(fp) else None
+    if fl is not None:
+        if "failed" in fl:
+            fl = fl[fl["failed"].fillna(0) == 0]
+        fl = fl.drop_duplicates(["case", "set", "geom", "floor"], keep="last")
+    qn = pd.read_csv(qp) if os.path.exists(qp) else None
     rows = []
     for case, key, _ in CASES:
         for sk in SETS:
@@ -69,8 +76,45 @@ def summary():
                     if len(s):
                         r[f"Q_{var}"] = float(s.J_edge_q.iloc[0] / s.J_top_q.iloc[0])  # = R_top/R_edge of the injection
                         r[f"W_{var}"] = float(s.J_edge_w.iloc[0] / s.J_top_w.iloc[0])
+            # floor continuation on Lambda (dg_floor.csv): ratio at every floor where both geometries converged
+            if fl is not None:
+                f = fl[(fl.case == case) & (fl.set == sk)]
+                if len(f):
+                    P = f.pivot_table(index="floor", columns="geom", values="R_tot")
+                    if {"edge", "top50"} <= set(P.columns):
+                        both = P.dropna(subset=["edge", "top50"])
+                        rat = both.top50 / both.edge
+                        if len(rat):
+                            r["floor_max_both"] = float(rat.index.max()); r["ratio_floor_deep"] = float(rat.loc[rat.index.max()])
+                            r["ratio_floor_min"] = float(rat.min()); r["ratio_floor_max"] = float(rat.max())
+                        e = P.edge.dropna(); t_ = P.top50.dropna()
+                        if len(e):
+                            r["floor_max_edge"] = float(e.index.max()); r["Redge_floor_deep"] = float(e.loc[e.index.max()])
+                        if len(t_):
+                            r["floor_max_top"] = float(t_.index.max()); r["Rtop_floor_deep"] = float(t_.loc[t_.index.max()])
+            # non-parabolic (two-band) quantum injection and grid refinement (quantum_nonpar.csv)
+            if qn is not None:
+                for var in ("kane_x", "kane_xy", "refine"):
+                    for mp in ("classical", "dg"):
+                        z = qn[(qn.variant == var) & (qn.map == mp) & (qn.case == key) & (qn.set == sk)]
+                        if len(z):
+                            r[f"Q_{mp}_{var}"] = float(z.J_edge_q.iloc[-1] / z.J_top_q.iloc[-1])
             rows.append(r)
     out = pd.DataFrame(rows)
+    # uncertainty envelopes (model variants, not statistical errors)
+    if qn is not None and "Q_classical_refine" in out:
+        rr = (out.Q_classical_refine / out.Q_classical).dropna()
+        fnum = float(np.exp(np.abs(np.log(rr)).max())) if len(rr) else 1.0
+    else:
+        fnum = 1.0
+    out["f_num_quantum"] = fnum
+    for mp in ("classical", "dg"):
+        cols = [c for c in (f"Q_{mp}", f"Q_{mp}_kane_x", f"Q_{mp}_kane_xy") if c in out]
+        out[f"Q_{mp}_lo"] = out[cols].min(axis=1) / fnum
+        out[f"Q_{mp}_hi"] = out[cols].max(axis=1) * fnum
+    cols = [c for c in ("ratio_dg", "ratio_dg_r3", "ratio_floor_min", "ratio_floor_max") if c in out]
+    out["ratio_dg_lo"] = out[cols].min(axis=1)
+    out["ratio_dg_hi"] = out[cols].max(axis=1)
     out.to_csv(os.path.join(D, "dg_summary.csv"), index=False)
     return out
 
@@ -89,7 +133,15 @@ def figure(sm):
         s = sm[sm.case == case].set_index("set").reindex(SETS)
         for k, (col, mk, fc, ec, lab) in enumerate(spec):
             if col in s:
-                ax.semilogy(x + (k - 1.5) * 0.14, s[col], mk, mfc=fc, mec=ec, color=ec, ms=4.3, ls="none")
+                xx = x + (k - 1.5) * 0.14
+                lo, hi = {"ratio_dg": ("ratio_dg_lo", "ratio_dg_hi"), "Q_classical": ("Q_classical_lo", "Q_classical_hi"),
+                          "Q_dg": ("Q_dg_lo", "Q_dg_hi")}.get(col, (None, None))
+                if lo in s and hi in s:  # range over the modelling variants (Table 2), not a statistical error
+                    yv = s[col].values
+                    el = np.clip(yv - s[lo].values, 0, None); eh = np.clip(s[hi].values - yv, 0, None)
+                    ok = np.isfinite(yv) & np.isfinite(el) & np.isfinite(eh)
+                    ax.errorbar(xx[ok], yv[ok], yerr=[el[ok], eh[ok]], fmt="none", ecolor=ec, elinewidth=0.7, capsize=1.6)
+                ax.semilogy(xx, s[col], mk, mfc=fc, mec=ec, color=ec, ms=4.3, ls="none")
         for i, sk in enumerate(SETS):  # density-gradient run that did not converge
             if not np.isfinite(s.loc[sk, "ratio_dg"]) and np.isfinite(s.loc[sk, "ratio_classical"]):
                 ax.text(x[i] - 0.07, s.loc[sk, "ratio_classical"] * 6, "n.c.", fontsize=5.5, ha="center", color=INK)
@@ -135,6 +187,10 @@ if __name__ == "__main__":
     cols = [c for c in ("case", "set", "ratio_classical", "ratio_dg", "ratio_dg_r3", "ratio_dg_wall", "Q_classical", "Q_dg", "W_classical", "W_dg") if c in sm]
     sm = sm.assign(edge_noclip_over_classical=sm.Redge_dg_noclip / sm.Redge_classical)
     cols += ["edge_noclip_over_classical"]
+    for c in ("floor_max_both", "ratio_floor_deep", "ratio_floor_min", "ratio_floor_max", "floor_max_edge", "floor_max_top",
+              "Q_classical_kane_x", "Q_classical_kane_xy", "Q_dg_kane_x", "Q_dg_kane_xy", "Q_classical_refine"):
+        if c in sm:
+            cols.append(c)
     print(sm[cols].to_string(float_format=lambda v: f"{v:.3g}"))
     sm2 = sm.assign(fe=sm.Redge_dg / sm.Redge_classical, ft=sm.Rtop_dg / sm.Rtop_classical)
     print("DG raises edge R by", sm2.fe.min(), "-", sm2.fe.max(), "; top R by", sm2.ft.min(), "-", sm2.ft.max())

@@ -94,6 +94,8 @@ DEFAULTS = dict(
     dg_contact_wall=False,   # True: top/bottom contacts act as a vdW-gap wall for sqrt p (default: Lambda = 0)
     dg_clip=True,            # only the confinement part Lambda >= 0 enters hole transport (smooth max, width
     dg_clip_delta=2e-3,      #   dg_clip_delta V); Lambda < 0 in Schottky depletion layers mimics tunnelling,
+    dg_floor=0.0,            # with dg_clip: Lambda_eff = smooth max(Lambda, -dg_floor) (V); 0 = confinement part only,
+                             #   large = unclipped; Device.lower_floor continues it downwards
                              #   which the nonlocal WKB model already treats
 )
 
@@ -494,6 +496,7 @@ class Device:
             ds.edge_from_node_model(device=d, region=SEMI, node_model="Lambda")
             ds.set_node_values(device=d, region=SEMI, name="Lambda", values=[0.0] * nn)
             ds.set_parameter(device=d, name="dg_delta", value=float(P.get("dg_clip_delta", 2e-3)))
+            ds.set_parameter(device=d, name="dg_floor", value=float(P.get("dg_floor", 0.0)))
             vdp = f"((Potential@n0+{self._lam_expr('@n0')}-Potential@n1-{self._lam_expr('@n1')})/{Vte}+{dp0}-{dp1})"
         else:
             vdp = f"((Potential@n0-Potential@n1)/{Vte}+{dp0}-{dp1})"
@@ -581,7 +584,8 @@ class Device:
         L = f"Lambda{sfx}"
         if not self.P.get("dg_clip", True):
             return L
-        return f"(0.5*({L}+pow({L}*{L}+dg_delta*dg_delta,0.5)-dg_delta))"  # dg_delta: device parameter (V)
+        Ls = f"({L}+dg_floor)"  # dg_floor, dg_delta: device parameters (V); dg_floor = 0 is the confinement part
+        return f"(0.5*({Ls}+pow({Ls}*{Ls}+dg_delta*dg_delta,0.5)-dg_delta)-dg_floor)"
 
     def lam_eff(self):
         """Effective quantum potential (V) at the nodes (numpy), as it enters transport and tunnelling."""
@@ -591,7 +595,9 @@ class Device:
         if not self.P.get("dg_clip", True):
             return L
         d = float(ds.get_parameter(device=self.name, name="dg_delta"))
-        return 0.5 * (L + np.sqrt(L * L + d * d) - d)
+        F = float(ds.get_parameter(device=self.name, name="dg_floor"))
+        Ls = L + F
+        return 0.5 * (Ls + np.sqrt(Ls * Ls + d * d) - d) - F
 
     # ------------------------------------------------------------------ solution snapshots (failed steps)
     _SNAP_VARS = ("Potential", "Holes", "Electrons", "Lambda", "T", "Gtp_a", "Gtn_a", "Gtp_b", "Gtn_b", "Htun", "Gp", "Gn")
@@ -728,6 +734,52 @@ class Device:
                 if factor > 0.995:
                     raise RuntimeError(f"clip-width continuation failed at {cur:.4g} V: {str(e)[:160]}")
 
+    def lower_floor(self, target, factor=3.0, first=1e-3):
+        """Continuation in the floor on Lambda: dg_floor from its present value up to target (V), so that ever more
+        of the negative quantum potential enters transport. Returns the floor reached; raises if a step fails."""
+        d = self.name
+        cur = float(ds.get_parameter(device=d, name="dg_floor"))
+        good = self._snapshot()
+        while cur < target * (1 - 1e-9):
+            tgt = min(target, first if cur < first * (1 - 1e-9) else cur * factor)
+            ds.set_parameter(device=d, name="dg_floor", value=tgt)
+            try:
+                self._solve(it=100)
+                self.update_tunnel(iters=3, tol=1e-2)
+                cur = tgt
+                good = self._snapshot()
+                factor = min(factor * 1.5, 10.0)
+            except Exception as e:
+                ds.set_parameter(device=d, name="dg_floor", value=cur)
+                self._restore(good)
+                if cur < first * (1 - 1e-9):
+                    first /= 3.0
+                    if first < 1e-6:
+                        raise RuntimeError(f"floor continuation failed at 0 V: {str(e)[:160]}")
+                else:
+                    factor = factor ** 0.5
+                    if factor < 1.02:
+                        raise RuntimeError(f"floor continuation failed at {cur:.4g} V: {str(e)[:160]}")
+        self.dg_floor_reached = cur
+        return cur
+
+    def dg_at_floor(self, floor, step=0.02, min_step=1e-3):
+        """Restart from the classical solution at the present bias and switch the density gradient on with a fixed
+        floor on Lambda (the route by which the unclipped edge contact converges)."""
+        d = self.name
+        self._restore(self._classical_snap)
+        self.dg_cur = 0.0
+        ds.set_parameter(device=d, name="dg_scale", value=0.0)
+        ds.set_parameter(device=d, name="dg_delta", value=float(self.P.get("dg_clip_delta", 2e-3)))
+        ds.set_parameter(device=d, name="dg_floor", value=float(floor))
+        self._solve(it=100)  # classical solution at the present bias (the snapshot may be from a lower bias)
+        self.update_tunnel(iters=5, tol=1e-2)
+        self._dg_ramp(step, min_step)  # direct ramp only (bounded cost); raises if it fails
+        self.dg_route = "restart"
+        self._tunnel_final()
+        self.dg_on = True
+        self.dg_floor_reached = float(floor)
+
     def enable_dg(self, step=0.02, min_step=1e-4):
         """Switch the density-gradient model on at the present bias: ramp its coefficients from 0 (classical) to
         full strength, updating the nonlocal tunnelling after each step (it sees the band edge psi + Lambda_eff).
@@ -736,6 +788,8 @@ class Device:
         self.dg_route records which route converged."""
         d, P = self.name, self.P
         start = self._snapshot()
+        if not hasattr(self, "_classical_snap"):
+            self._classical_snap = start  # classical solution at this bias, for dg_at_floor restarts
         try:
             self._dg_ramp(step, min_step)
             self.dg_route = "direct"
