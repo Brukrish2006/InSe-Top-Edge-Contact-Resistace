@@ -666,6 +666,16 @@ if os.path.exists(os.path.join(D, "dg_floor.csv")):
     _fac = np.exp(np.abs(np.log(_both / _cl)))
     q("matched floors: max change of top/edge from clipped (< 1.5)", float(_fac.max()), 1.5, tol=-0.02)
     q("bars: largest unclipped bound", float(sm.ratio_bound_unclipped.max()), 0.26, 0.02)
+    _il = sm[sm.case == IL].set_index("set")
+    q("prediction: edge/top PL (density gradient)", 1 / float(_il.loc["PL", "ratio_dg"]), 5, 0.07)
+    q("prediction: edge/top ARPES (density gradient)", 1 / float(_il.loc["ARPES", "ratio_dg"]), 15, 0.03)
+    q("prediction: edge/top lowest over variants (PL, ARPES)", min(1 / float(_il.loc[k, "ratio_dg_hi"]) for k in ("PL", "ARPES")), 4, 0.05)
+    q("prediction: edge/top highest over variants (PL, ARPES)", max(1 / float(_il.loc[k, "ratio_dg_lo"]) for k in ("PL", "ARPES")), 27, 0.03)
+    q("prediction: semiclassical edge/top PL", 1 / float(_il.loc["PL", "ratio_classical"]), 0.7, 0.04)
+    q("prediction: semiclassical edge/top ARPES", 1 / float(_il.loc["ARPES", "ratio_classical"]), 1.6, 0.03)
+    for _k, _mp, _mc, _r in (("PL", 0.73, 0.17, 4.3), ("ARPES", 0.95, 0.17, 5.6), ("calc.+GWc", 0.9, 0.078, 12), ("GW", 5.35, 0.078, 69)):
+        q(f"Table 2 (mass sets): {_k} m_par/m_c", _mp / _mc, _r, 0.04)
+    q("film-mass lead: top advantage (factor)", 1 / 0.12, 8, 0.05)
     _tu = rd("dg_top_unclip")
     if _tu is not None:
         q("fine steps: PL top contact reaches floor (V)", float(_tu.floor_V.max()), 0.11, 0.02)

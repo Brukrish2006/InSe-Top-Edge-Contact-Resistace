@@ -5,6 +5,7 @@
 \usepackage{amsmath,amssymb}
 \IfFileExists{mathdesign.sty}{\usepackage[bitstream-charter]{mathdesign}}{\usepackage{lmodern}}
 \usepackage{booktabs}
+\usepackage{tabularx}
 \makeatletter\newcommand{\tabinput}[1]{\@@input #1 }\makeatother
 \usepackage{graphicx}
 \usepackage[section]{placeins}
@@ -484,6 +485,35 @@ Case & Mass set & Drift-diffusion & WKB injection & Quantum injection \\
 
 \section{Quantum injection calculation}
 \label{sec:quantum}
+
+\begin{table}[!htbp]
+\centering
+\caption{Default settings of the quantum injection calculation (\texttt{quantum\_check.py}, \texttt{quantum\_sets.py}) and of the density-gradient model (\texttt{tcad2d.py}, \texttt{studies\_rev.py}). Variants are listed where they are tested.}
+\label{tab:defaults}\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{0.33\textwidth}X@{}}
+\toprule
+Setting & Default (variants tested) \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{Quantum injection (QTBM)}} \\
+Operating point & $V_G=-3$~V, $V_D=0.05$~V; band-edge maps exported from drift-diffusion \\
+Grid & 0.1~nm in-plane, 0.05~nm along $c$ (0.05 and 0.025~nm) \\
+Energies & 30, uniform from the band edge to the barrier top plus $6kT$ (60) \\
+Metal lead & isotropic mass $m_0$, band bottom 1~eV below the metal Fermi level (0.5--2~eV deep; mass 0.5--2~$m_0$; film's own masses) \\
+Lead buffer & 1~nm (3~nm) \\
+Top-contact gap & 0.3~nm vacuum, 2~eV barrier, free-electron mass \\
+Absorption & $\eta=2$~meV where holes are classically allowed (5$\times$); ramp to 50~meV over the last 25~nm of a domain ending 40~nm into the channel \\
+Supply & Boltzmann; current = absorbed flux summed over lead modes \\
+Dispersion & parabolic (two-band; flat six-layer band) \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{Density gradient}} \\
+Coefficient & $b_i=\hbar^2/(4rqm_i)$, $r=1$ ($r=3$) \\
+Walls for $\sqrt p$ & Robin; oxide interface 3.0~eV, 0.5~$m_0$; free surfaces 4.0~eV, 1.0~$m_0$; $\Lambda=0$ at the metal (vdW-gap wall at top contacts) \\
+Clip & smooth maximum of $\Lambda$ and 0, width $\delta=2$~mV (floor $F$ from 0.003 to 300~V) \\
+Switch-on & at the operating gate bias, ramping the density-gradient term in steps of 0.02 (minimum $10^{-4}$); if that fails, restart from the classical solution with a quarter of the step and a five times wider clip, then sharpen \\
+Tunnelling update & under-relaxed; final update retried with relaxation 0.5, 0.25 and 0.1 \\
+\bottomrule
+\end{tabularx}
+\end{table}
 \texttt{src\_v3/quantum\_check.py} discretizes the effective-mass equation of Sec.~\ref{M-sec:qmodel} with finite differences (bond masses as harmonic means of the site masses, so that $\psi$ and $m^{-1}\partial\psi$ are continuous across mass steps), hard walls on the film surfaces, and the metal lead attached through its exact self-energy $\Sigma=-t\,e^{ika}$ for each transverse lead mode. For the edge contact the lead covers the whole 5-nm end face, followed by a 1-nm buffer of lead material; for the top contact it covers the 50-nm contact, above a 0.3-nm gap of height 2~eV with the free-electron mass. The band-edge maps are interpolated onto a grid of 0.1~nm (in-plane) by 0.05~nm ($c$ axis) and extend 40~nm into the channel; the last 25~nm carry a quadratic absorbing ramp up to 50~meV. A uniform absorption $\eta=2$~meV acts wherever the hole energy exceeds the local band edge, so that holes injected into the film are counted once they reach classically allowed states. For each energy (30 points from 0 to the barrier top plus $6kT$) and each propagating lead mode the absorbed fraction of the incident flux is computed by one sparse solve, and the current is the sum over modes weighted by $e^{-E/kT}$. The WKB counterpart uses the straight-path model of the drift-diffusion code on the same potential, averages the transmission over the contact nodes, and applies it to the same lead modes with $\mathcal T_{\rm vdW}$ for the top contact.
 
 Table~\ref{tab:qval} compares the solver with the exact transmission of one-dimensional rectangular barriers (widths 1--3~nm, heights 0.3--1~eV, energies 0.03--0.2~eV; \texttt{quantum\_validation.py exact}, \texttt{data\_v3/quantum\_validation.csv}). Table~\ref{tab:qrob} tests the device calculation for the interlayer maps (\texttt{quantum\_validation.py robust}, \texttt{data\_v3/quantum\_robustness.csv}; 0.1-nm grid and 20 energies unless stated).
