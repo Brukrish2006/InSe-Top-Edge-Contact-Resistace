@@ -40,6 +40,8 @@
 
 \section{Verification}
 \label{sec:ver}
+\paragraph{Fermi--Dirac statistics.} Degeneracy enters the Scharfetter--Gummel flux through a correction $\Delta(u)=\eta(u)-\ln u$ added to the drift potential, with $u=p/N_V$ and $\eta$ the inverse of $F_{1/2}$ in the approximation of Nilsson \cite{sinilsson}, and the contact boundary condition through $p_{\rm eq}=N_VF_{1/2}(-\phi_{Bp}/kT)$, evaluated as in Ref.~\cite{sibednarczyk}. This is the excess-chemical-potential form of the flux \cite{siabdel}. It gives zero current in equilibrium for degenerate carriers (test V7), which a classical Scharfetter--Gummel flux combined with Fermi--Dirac statistics does not \cite{sifarrell}.
+
 Table~\ref{tab:ver} and Fig.~\ref{fig:ver} summarise nine tests: (V1) an ohmic resistor; (V2) a finite-velocity contact resistor; (V3) Mott--Gurney space-charge-limited current with Boltzmann and Fermi--Dirac statistics \cite{simott}; (V4) thermionic emission at 300 and 350~K; (V5) energy and charge conservation in 2D, gated and ungated (heat out equals $IV$ within 0.3\% except 1.2\% in the hottest gated case, where Thomson heat from temperature gradients is not separately balanced); (V6) nonlocal tunnelling against an independent quadrature on the same band profile (0.17\%), and on a depletion-approximation profile (13\%, the approximation's own error); (V7) a degenerate contact at equilibrium; (V8) transient energy conservation and approach to the DC state; and (V9) Gauss's law with a gate. $R_{\rm tot}$ changes by less than 1.3\% between 0.5$\times$ and 3$\times$ mesh density in the ungated device (\texttt{data\_v3/mesh\_ungated.csv}), and by at most 1.5\% (with $\Delta T_{\max}$ changing by at most 0.6~K) at the operating points of Table~\ref{tab:therm} between 1$\times$ and 3$\times$. Convergence is slower in the tunnelling-dominated on state at the measured pinning: between 1$\times$ and 3$\times$ the edge-contact resistance changes non-monotonically by up to 12\% and the top-contact resistance by up to 5\% (Fig.~\ref{fig:electron}c). On-state resistances and top/edge ratios there carry a mesh uncertainty of about 15\%.
 
 \begin{table}[!htbp]
@@ -149,6 +151,23 @@ Figure~\ref{fig:measuredalign} repeats the thickness and thermal analyses at the
 
 \section{Self-heating}
 \label{sec:heat}
+\begin{table}[!htbp]
+\centering
+\caption{Thermal parameters of the self-heating calculations (M: measured; L: literature; A: assumed), and the effect of a larger value on $\Delta T_{\max}$ or on the resistance of self-heated devices.}
+\label{tab:thermal}\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.15\textwidth}p{0.25\textwidth}p{0.25\textwidth}p{0.31\textwidth}@{}}
+\toprule
+Parameter & Value & Source / type & Effect of a larger value \\
+\midrule
+$\mu(T)$ & $\propto T^{-1.5}$ & A; two-terminal data give $T^{-0.5}$ (200--300~K) \cite{sichen} & Stronger decay raises $R$ of self-heated devices only, so heating is slightly overestimated \\
+$\kappa_\parallel$, $\kappa_\perp$ & 8.5, 0.76 W/mK & M, time-domain thermoreflectance \cite{sirai}; 2.16, 0.89 by scanning thermal microscopy of thin flakes \cite{sigonzalez} & Lower $\kappa$ raises $\Delta T_{\max}$ (measured vs isotropic $\kappa_\perp$: +8--17\%). Few-layer $\kappa$ likely below bulk: higher $\Delta T$ \\
+$c_V$ & 1.43 J/cm$^3$K & Dulong--Petit (L) & Scales only the thermal time constant \\
+oxide; $R_{\rm TBR}$ & 10 nm SiO$_2$ ($\kappa$=1.4 W/mK); $10^{-8}$ m$^2$K/W at the gate & A & 3$\times$ larger $R_{\rm TBR}$ raises $\Delta T_{\max}$ by 58--73\%. No boundary resistance at the InSe/SiO$_2$ interface (Sec.~\ref{sec:heat}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \paragraph{Heat model.} The lattice heat equation $c_V\partial_tT=\nabla\cdot(\boldsymbol\kappa\nabla T)+H$ has $\boldsymbol\kappa=\mathrm{diag}(\kappa_\parallel,\kappa_\perp)$ and
 \begin{equation}
 H=-\mathbf J_p\cdot\nabla\phi_p-\mathbf J_n\cdot\nabla\phi_n-T\mathbf J_p\cdot\nabla P_p-T\mathbf J_n\cdot\nabla P_n,\qquad P_p=\tfrac{k}{q}(2-\eta_p),
@@ -630,5 +649,11 @@ Barrier & Mass set & 0 & 0.01 & 0.03 & 0.3 & 300 & reaches (V) & bound & $R/R_{F
 \bibitem{sideylgat22} E.~Deylgat, E.~Chen, M.V.~Fischetti, B.~Sor\'ee and W.G.~Vandenberghe, \textit{Image-force barrier lowering in top- and side-contacted two-dimensional materials}, Solid-State Electron.\ \textbf{198}, 108458 (2022), \doi{10.1016/j.sse.2022.108458}.
 \bibitem{siwachutka} G.K.~Wachutka, \textit{Rigorous thermodynamic treatment of heat generation and conduction in semiconductor device modeling}, IEEE Trans.\ Comput.-Aided Des.\ \textbf{9}, 1141 (1990), \doi{10.1109/43.62751}.
 \bibitem{sikantner} M.~Kantner, \textit{Generalized Scharfetter--Gummel schemes for electro-thermal transport in degenerate semiconductors using the Kelvin formula for the Seebeck coefficient}, J.\ Comput.\ Phys.\ \textbf{402}, 109091 (2020), \doi{10.1016/j.jcp.2019.109091}.
+\bibitem{sirai} A.~Rai, V.K.~Sangwan, J.T.~Gish, M.C.~Hersam and D.G.~Cahill, \textit{Anisotropic thermal conductivity of layered indium selenide}, Appl.\ Phys.\ Lett.\ \textbf{118}, 073101 (2021), \doi{10.1063/5.0042091}.
+\bibitem{sigonzalez} S.~Gonzalez-Munoz, K.~Agarwal, E.G.~Castanon, Z.R.~Kudrynskyi, Z.D.~Kovalyuk, J.~Spi\`ece, O.~Kazakova, A.~Patan\`e and O.V.~Kolosov, \textit{Direct measurements of anisotropic thermal transport in $\gamma$-InSe nanolayers via cross-sectional scanning thermal microscopy}, Adv.\ Mater.\ Interfaces \textbf{10}, 2300081 (2023), \doi{10.1002/admi.202300081}.
+\bibitem{sinilsson} N.G.~Nilsson, \textit{Empirical approximations for the Fermi energy in a semiconductor with parabolic bands}, Appl.\ Phys.\ Lett.\ \textbf{33}, 653 (1978), \doi{10.1063/1.90452}.
+\bibitem{sibednarczyk} D.~Bednarczyk and J.~Bednarczyk, \textit{The approximation of the Fermi--Dirac integral $F_{1/2}(\eta)$}, Phys.\ Lett.\ A \textbf{64}, 409 (1978).
+\bibitem{siabdel} D.~Abdel, P.~Farrell and J.~Fuhrmann, \textit{Assessing the quality of the excess chemical potential flux scheme for degenerate semiconductor device simulation}, Opt.\ Quantum Electron.\ \textbf{53} (2021), \doi{10.1007/s11082-021-02803-4}.
+\bibitem{sifarrell} P.~Farrell, J.~Moatti, M.~O'Donovan, S.~Schulz and T.~Koprucki, \textit{Importance of satisfying thermodynamic consistency in optoelectronic device simulations for high carrier densities}, Opt.\ Quantum Electron.\ \textbf{55}, 978 (2023), \doi{10.1007/s11082-023-05234-5}.
 \end{thebibliography}
 \end{document}
